@@ -20,12 +20,11 @@
     </div>
     <div class="total-row"><span>Tổng sản phẩm đã chọn</span><strong id="selected-total" th:text="${#numbers.formatInteger(total, 1, 'POINT') + ' VND'}"></strong></div>
     <div class="stack-form">
-      <button class="button full" type="submit" form="selected-checkout" th:formaction="@{/checkout}">Thanh toán đã chọn (demo)</button>
       <button th:if="${vnpayConfigured}" class="button outline full" type="submit" form="selected-checkout" th:formaction="@{/checkout/vnpay}" th:text="${vnpayProduction ? 'Thanh toán thật qua VNPay' : 'Thanh toán qua VNPay Sandbox'}">Thanh toán qua VNPay</button>
       <button th:if="${sepayConfigured}" class="button outline full" type="submit" form="selected-checkout" th:formaction="@{/checkout/sepay}">Mua sản phẩm đã chọn</button>
     </div>
     <p class="muted center" th:if="${sepayConfigured}">Quét QR SePay; hệ thống tự đối chiếu giao dịch, cập nhật đơn và cộng thu nhập tác giả.</p>
-    <p class="muted center" th:unless="${vnpayConfigured or sepayConfigured}">Chưa cấu hình cổng thanh toán thật. Có thể tiếp tục bằng phương thức demo.</p>
+    <p class="muted center" th:unless="${vnpayConfigured or sepayConfigured}">Hiện chưa có cổng thanh toán khả dụng. Vui lòng thử lại sau.</p>
   </section>
   <div class="empty" th:if="${#lists.isEmpty(items)}"><h3>Giỏ hàng đang trống</h3><a class="button" th:href="@{/}">Đi tới cửa hàng</a></div>
 </main>
