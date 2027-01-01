@@ -81,6 +81,10 @@ public class AccountService {
         return emailVerification.verify(email, code);
     }
 
+    public boolean hasActiveVerificationCode(String email) {
+        return emailVerification.hasActiveCode(email);
+    }
+
     @Transactional
     public void requestRole(String email, String roleCode) {
         if (!"AUTHOR".equals(roleCode) && !"AFFILIATE".equals(roleCode)) {

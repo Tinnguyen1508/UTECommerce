@@ -82,6 +82,18 @@ public class EmailVerificationService {
         return true;
     }
 
+    public boolean hasActiveCode(String email) {
+        String normalized = email == null ? "" : email.trim().toLowerCase();
+        if (normalized.isBlank()) return false;
+        Integer count = jdbc.queryForObject("""
+            select count(*) from email_verification_tokens t
+            join users u on u.id = t.user_id
+            where lower(u.email) = ? and u.email_verified = false
+              and t.consumed_at is null and t.expires_at > now() and t.failed_attempts < 5
+            """, Integer.class, normalized);
+        return count != null && count > 0;
+    }
+
     @Transactional
     public void resend(String email) {
         String normalized = email == null ? "" : email.trim().toLowerCase();

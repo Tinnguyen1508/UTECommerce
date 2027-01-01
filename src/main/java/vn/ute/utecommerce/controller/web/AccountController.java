@@ -48,7 +48,10 @@ public class AccountController {
 
     @GetMapping("/verify-email")
     public String verifyEmailPage(@RequestParam(required = false) String email, Model model) {
-        model.addAttribute("email", email == null ? "" : email);
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
+        model.addAttribute("email", normalizedEmail);
+        model.addAttribute("emailProvided", !normalizedEmail.isBlank());
+        model.addAttribute("hasActiveCode", accounts.hasActiveVerificationCode(normalizedEmail));
         return "verify-email";
     }
 
