@@ -81,8 +81,8 @@ public class AccountService {
         return emailVerification.verify(email, code);
     }
 
-    public boolean hasActiveVerificationCode(String email) {
-        return emailVerification.hasActiveCode(email);
+    public EmailVerificationService.CheckResult checkOrSendVerificationCode(String email) {
+        return emailVerification.checkOrSendCode(email);
     }
 
     @Transactional

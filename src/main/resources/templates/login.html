@@ -21,18 +21,9 @@
       <button class="button full" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
     </form>
     <a class="button outline full auth-back" th:href="@{/}">Quay lại</a>
-    <div class="auth-switch"><a id="verify-email-link" th:href="@{/verify-email}">Chưa xác thực email ?</a></div>
+    <div class="auth-switch"><a th:href="@{/verify-email}">Chưa xác thực email ?</a></div>
     <div class="auth-switch"><span>Chưa có tài khoản?</span><a th:href="@{/register}">Đăng ký ngay</a></div>
   </section>
 </main>
-<script>
-  const verifyEmailLink = document.getElementById('verify-email-link');
-  const loginEmail = document.querySelector('input[name="username"]');
-  verifyEmailLink.addEventListener('click', (event) => {
-    event.preventDefault();
-    const email = loginEmail.value.trim();
-    window.location.href = verifyEmailLink.href + (email ? '?email=' + encodeURIComponent(email) : '');
-  });
-</script>
 </body>
 </html>

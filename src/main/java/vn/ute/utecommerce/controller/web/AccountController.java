@@ -50,8 +50,21 @@ public class AccountController {
     public String verifyEmailPage(@RequestParam(required = false) String email, Model model) {
         String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
         model.addAttribute("email", normalizedEmail);
-        model.addAttribute("emailProvided", !normalizedEmail.isBlank());
-        model.addAttribute("hasActiveCode", accounts.hasActiveVerificationCode(normalizedEmail));
+        return "verify-email";
+    }
+
+    @PostMapping("/verify-email/check")
+    public String checkVerificationCode(@RequestParam String email, Model model) {
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
+        model.addAttribute("email", normalizedEmail);
+        try {
+            var result = accounts.checkOrSendVerificationCode(normalizedEmail);
+            model.addAttribute("verificationState", result.state());
+            model.addAttribute("secondsRemaining", result.secondsRemaining());
+        } catch (MailException ex) {
+            model.addAttribute("verificationState", "MAIL_ERROR");
+            model.addAttribute("error", "Chưa gửi được mã OTP. Hãy kiểm tra cấu hình email rồi thử lại.");
+        }
         return "verify-email";
     }
 

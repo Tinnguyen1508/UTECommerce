@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class EmailVerificationService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    public record CheckResult(String state, long secondsRemaining) {}
+
     private final JdbcTemplate jdbc;
     private final JavaMailSender mailSender;
     private final PasswordEncoder passwords;
@@ -82,16 +84,42 @@ public class EmailVerificationService {
         return true;
     }
 
-    public boolean hasActiveCode(String email) {
+    @Transactional
+    public CheckResult checkOrSendCode(String email) {
         String normalized = email == null ? "" : email.trim().toLowerCase();
-        if (normalized.isBlank()) return false;
-        Integer count = jdbc.queryForObject("""
-            select count(*) from email_verification_tokens t
-            join users u on u.id = t.user_id
-            where lower(u.email) = ? and u.email_verified = false
-              and t.consumed_at is null and t.expires_at > now() and t.failed_attempts < 5
-            """, Integer.class, normalized);
-        return count != null && count > 0;
+        if (normalized.isBlank()) return new CheckResult("UNKNOWN", 0);
+        List<Map<String, Object>> users = jdbc.queryForList("""
+            select id, email, full_name, email_verified from users
+            where lower(email) = ? for update
+            """, normalized);
+        if (users.isEmpty()) return new CheckResult("UNKNOWN", 0);
+        Map<String, Object> user = users.getFirst();
+        if (Boolean.TRUE.equals(user.get("email_verified"))) return new CheckResult("VERIFIED", 0);
+        long userId = ((Number) user.get("id")).longValue();
+
+        List<Map<String, Object>> active = jdbc.queryForList("""
+            select ceil(extract(epoch from (expires_at - now())))::bigint as seconds_left
+            from email_verification_tokens
+            where user_id = ? and consumed_at is null and expires_at > now() and failed_attempts < 5
+            order by created_at desc limit 1
+            """, userId);
+        if (!active.isEmpty()) {
+            long seconds = ((Number) active.getFirst().get("seconds_left")).longValue();
+            return new CheckResult("ACTIVE", seconds);
+        }
+
+        List<Map<String, Object>> cooldown = jdbc.queryForList("""
+            select ceil(extract(epoch from (max(created_at) + interval '1 minute' - now())))::bigint as seconds_left
+            from email_verification_tokens
+            where user_id = ? and created_at > now() - interval '1 minute'
+            """, userId);
+        if (!cooldown.isEmpty() && cooldown.getFirst().get("seconds_left") != null) {
+            long seconds = ((Number) cooldown.getFirst().get("seconds_left")).longValue();
+            if (seconds > 0) return new CheckResult("WAIT", seconds);
+        }
+
+        sendVerification(userId, (String) user.get("email"), (String) user.get("full_name"));
+        return new CheckResult("SENT", 600);
     }
 
     @Transactional
