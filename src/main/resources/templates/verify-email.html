@@ -18,7 +18,7 @@
     <form th:if="${verificationState == null or verificationState == 'MAIL_ERROR' or verificationState == 'UNKNOWN'}"
           th:action="@{/verify-email/check}" method="post" class="stack-form">
       <label>Email đăng ký<input type="email" name="email" th:value="${email}" autocomplete="email" required></label>
-      <button class="button full" type="submit">Kiểm tra mã OTP</button>
+      <button class="button full" type="submit">Xác thực</button>
     </form>
 
     <div class="flash error" th:if="${verificationState == 'UNKNOWN'}">
