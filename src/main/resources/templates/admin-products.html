@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quản lý sản phẩm · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><div th:replace="~{fragments :: nav}"></div>
+<main class="page"><div th:replace="~{fragments :: flash}"></div><h1>Quản lý sản phẩm</h1>
+<form method="get" class="catalog-tools"><label>Tên sản phẩm hoặc email tác giả<input name="q" th:value="${q}"></label><button class="button">Tìm</button></form>
+<section class="panel"><article class="order-row" th:each="p : ${products}">
+<div><strong th:text="${p.name}"></strong><small class="muted" th:text="${p.email}"></small></div><span class="status" th:text="${p.status}"></span>
+<form method="post" th:action="@{/admin/products/{id}/archive(id=${p.id})}" onsubmit="return confirm('Xóa sản phẩm khỏi sàn? Người đã mua vẫn có thể tải theo license.')"><button class="text-button danger">Xóa khỏi sàn</button></form>
+</article><p th:if="${#lists.isEmpty(products)}">Không tìm thấy sản phẩm.</p></section></main></body></html>

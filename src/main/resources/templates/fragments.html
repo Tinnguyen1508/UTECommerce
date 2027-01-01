@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header class="topbar" th:fragment="nav">
+  <a class="brand" th:href="@{/}" aria-label="UTECommerce, trang chủ">
+    <img class="brand-logo" th:src="@{/images/utecommerce-mark.png}" alt="Biểu tượng UTECommerce">
+    <span class="brand-copy"><span class="brand-wordmark">UTE<span>Commerce</span></span><small class="brand-tagline">DIGITAL MARKETPLACE</small></span>
+  </a>
+  <nav class="primary-nav" aria-label="Điều hướng chính">
+    <a th:if="${!isAdmin}" th:href="@{/explore}">Khám phá</a>
+    <a th:if="${!isAdmin and isAuthor}" th:href="@{/author/products}">Bán sản phẩm</a>
+    <a th:if="${currentUser != null and !isAdmin and !isAuthor}" th:href="@{/account/roles}">Bán sản phẩm</a>
+    <a th:if="${currentUser == null}" th:href="@{/register}">Bán sản phẩm</a>
+    <a th:if="${isAdmin}" th:href="@{/admin/reviews}">Duyệt sản phẩm</a>
+    <a th:if="${isAdmin}" th:href="@{/admin/roles}">Duyệt nâng quyền</a>
+    <a th:if="${isAdmin}" th:href="@{/admin/users}">Quản lý tài khoản</a>
+    <a th:if="${isAdmin}" th:href="@{/admin/products}">Quản lý sản phẩm</a>
+  </nav>
+  <form th:if="${!isAdmin}" class="topbar-search" th:action="@{/explore}" method="get" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.2 4.2"></path></svg>
+    <input name="q" placeholder="Tìm kiếm sản phẩm..." aria-label="Tìm kiếm sản phẩm">
+    <button type="submit" aria-label="Tìm kiếm">⌕</button>
+  </form>
+  <button class="language-switch" id="language-switch" type="button" aria-label="Switch language" th:attr="data-user-language=${preferredLocale ?: 'vi'}">EN</button>
+  <div class="account">
+    <a th:if="${!isAdmin}" class="cart-link" th:href="${currentUser != null ? '/cart' : '/login'}" aria-label="Giỏ hàng">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L20 8H6"></path><circle cx="9.5" cy="19" r="1"></circle><circle cx="17" cy="19" r="1"></circle></svg>
+      <span class="cart-count" th:text="${cartCount ?: 0}">0</span>
+    </a>
+    <a th:if="${currentUser == null}" class="button outline small-button" th:href="@{/login}">Đăng nhập</a>
+    <a th:if="${currentUser == null}" class="button ghost-button small-button" th:href="@{/register}">Đăng ký</a>
+    <details class="account-menu" th:if="${currentUser != null}">
+      <summary class="account-menu-toggle" aria-label="Mở thông tin tài khoản" title="Tài khoản">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>
+        <span class="sr-only">Tài khoản</span>
+      </summary>
+      <div class="account-menu-panel">
+        <div class="account-menu-head"><span class="account-avatar" th:text="${#strings.substring(currentUser,0,1).toUpperCase()}">U</span><div><b>Tài khoản UTECommerce</b><small th:text="${currentUser}"></small></div></div>
+        <a th:href="@{/account/profile}">Hồ sơ</a>
+        <a th:if="${!isAdmin}" th:href="@{/wishlist}">Yêu thích</a>
+        <a th:if="${!isAdmin}" th:href="@{/orders}">Đơn mua</a>
+        <a th:if="${!isAdmin}" th:href="@{/licenses}">License</a>
+        <a th:if="${!isAdmin}" th:href="@{/account/roles}">Vai trò</a>
+        <a th:if="${!isAdmin and isAuthor}" th:href="@{/author/products}">Sản phẩm của tôi</a>
+        <a th:if="${!isAdmin and isAuthor}" th:href="@{/author/wallet}">Ví tác giả</a>
+        <a th:if="${!isAdmin and isAffiliate}" th:href="@{/affiliate}">Affiliate</a>
+        <form th:action="@{/logout}" method="post"><button class="text-button">Đăng xuất</button></form>
+      </div>
+    </details>
+  </div>
+  <script th:src="@{/js/i18n.js}" defer></script>
+</header>
+<script th:src="@{/js/tracking.js}" defer></script>
+<script th:if="${currentUser != null}" th:src="@{/js/notifications.js}" defer></script>
+<div class="flash-wrap" th:fragment="flash"><div class="flash success" th:if="${success}" th:text="${success}"></div><div class="flash error" th:if="${error}" th:text="${error}"></div></div>
+</body>
+</html>

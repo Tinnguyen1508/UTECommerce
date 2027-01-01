@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xác nhận đơn hàng · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="auth-layout">
+  <section class="auth-card">
+    <div th:replace="~{fragments :: flash}"></div>
+    <p class="eyebrow">XÁC NHẬN ĐƠN HÀNG</p>
+    <h1>Kiểm tra đơn hàng</h1>
+    <p class="muted">Kiểm tra sản phẩm và tổng tiền trước khi tạo mã QR thanh toán.</p>
+    <div class="payment-total">
+      <span>Mã đơn</span><strong th:text="${order.order_no}"></strong>
+      <span>Trạng thái</span><strong th:text="${order.status == 'PENDING' ? 'Chờ thanh toán' : order.status}"></strong>
+    </div>
+    <div class="line-item" th:each="item : ${items}">
+      <div><h3 th:text="${item.name_snapshot}"></h3><span class="muted">Tài nguyên số</span></div>
+      <strong th:text="${#numbers.formatInteger(item.price_vnd, 1, 'POINT') + ' VND'}"></strong>
+    </div>
+    <div class="total-row"><span>Tổng thanh toán</span><strong th:text="${#numbers.formatInteger(order.total_vnd, 1, 'POINT') + ' VND'}"></strong></div>
+    <section th:if="${order.status == 'PENDING'}" class="notice">
+      <b>Thời hạn thanh toán</b>
+      <p>Hoàn tất trong <strong id="countdown">15:00</strong>. Khi hết hạn, đơn sẽ bị hủy và không thể tải sản phẩm.</p>
+    </section>
+    <section th:if="${order.status == 'EXPIRED'}" class="notice"><b>Đơn hàng đã hết hạn.</b><p>Tạo đơn mới để thanh toán và nhận quyền tải sản phẩm.</p></section>
+    <section th:if="${order.status == 'PAID'}" class="notice"><b>Đã thanh toán thành công.</b><p>License tải sản phẩm đã được cấp.</p></section>
+    <form th:if="${order.status == 'PENDING'}" th:action="@{/checkout/review/{no}/pay(no=${order.order_no})}" method="post" class="stack-form">
+      <button class="button full" type="submit">Thanh toán bằng QR SePay →</button>
+    </form>
+    <a th:if="${order.status == 'PAID'}" class="button full" th:href="@{/orders/{no}(no=${order.order_no})}">Mở đơn hàng và tải sản phẩm</a>
+    <a th:if="${order.status == 'EXPIRED'}" class="button outline full" th:href="@{/}">Quay lại cửa hàng</a>
+    <a th:if="${order.status == 'PENDING'}" th:href="@{/cart}">Quay lại giỏ hàng</a>
+  </section>
+</main>
+<script th:if="${order.status == 'PENDING'}" th:inline="javascript">
+(() => {
+  const deadline = /*[[${order.expires_at_ms}]]*/ 0;
+  const el = document.getElementById('countdown');
+  const tick = () => {
+    const seconds = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
+    el.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    if (seconds === 0) window.location.reload();
+  };
+  tick(); setInterval(tick, 1000);
+})();
+</script>
+</body></html>

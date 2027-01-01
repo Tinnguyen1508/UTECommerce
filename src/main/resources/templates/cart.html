@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giỏ hàng · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="page narrow">
+  <div th:replace="~{fragments :: flash}"></div>
+  <p class="eyebrow">CHECKOUT</p><h1>Giỏ hàng</h1>
+  <section class="panel" th:if="${!#lists.isEmpty(items)}">
+    <form id="selected-checkout" th:action="@{/checkout}" method="post"></form>
+    <p class="muted">Chọn sản phẩm muốn thanh toán. Các sản phẩm chưa chọn sẽ ở lại trong giỏ hàng.</p>
+    <div class="line-item" th:each="item : ${items}" style="grid-template-columns:auto 1fr auto auto">
+      <input form="selected-checkout" type="checkbox" name="productIds" th:value="${item.id}" th:attr="data-price=${item.price_vnd}" checked required aria-label="Chọn sản phẩm">
+      <div><h3 th:text="${item.name}"></h3><span class="muted">Tài nguyên số</span></div>
+      <strong class="item-price" th:attr="data-price=${item.price_vnd}" th:text="${#numbers.formatInteger(item.price_vnd, 1, 'POINT') + ' VND'}"></strong>
+      <form th:action="@{/cart/remove/{id}(id=${item.id})}" method="post"><button class="text-button danger">Bỏ</button></form>
+    </div>
+    <div class="total-row"><span>Tổng sản phẩm đã chọn</span><strong id="selected-total" th:text="${#numbers.formatInteger(total, 1, 'POINT') + ' VND'}"></strong></div>
+    <div class="stack-form">
+      <button class="button full" type="submit" form="selected-checkout" th:formaction="@{/checkout}">Thanh toán đã chọn (demo)</button>
+      <button th:if="${vnpayConfigured}" class="button outline full" type="submit" form="selected-checkout" th:formaction="@{/checkout/vnpay}" th:text="${vnpayProduction ? 'Thanh toán thật qua VNPay' : 'Thanh toán qua VNPay Sandbox'}">Thanh toán qua VNPay</button>
+      <button th:if="${sepayConfigured}" class="button outline full" type="submit" form="selected-checkout" th:formaction="@{/checkout/sepay}">Mua sản phẩm đã chọn</button>
+    </div>
+    <p class="muted center" th:if="${sepayConfigured}">Quét QR SePay; hệ thống tự đối chiếu giao dịch, cập nhật đơn và cộng thu nhập tác giả.</p>
+    <p class="muted center" th:unless="${vnpayConfigured or sepayConfigured}">Chưa cấu hình cổng thanh toán thật. Có thể tiếp tục bằng phương thức demo.</p>
+  </section>
+  <div class="empty" th:if="${#lists.isEmpty(items)}"><h3>Giỏ hàng đang trống</h3><a class="button" th:href="@{/}">Đi tới cửa hàng</a></div>
+</main>
+<script>
+(() => {
+  const checks = [...document.querySelectorAll('input[name="productIds"]')];
+  const total = document.getElementById('selected-total');
+  const formatter = new Intl.NumberFormat('vi-VN');
+  const refresh = () => {
+    const amount = checks.filter(input => input.checked).reduce((sum, input) => sum + Number(input.dataset.price || 0), 0);
+    if (total) total.textContent = formatter.format(amount) + ' VND';
+  };
+  checks.forEach(input => input.addEventListener('change', refresh));
+  refresh();
+})();
+</script>
+</body></html>

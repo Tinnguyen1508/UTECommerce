@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UTECommerce · Sàn tài nguyên số</title>
+  <meta name="description" content="UTECommerce kết nối nhà sáng tạo với source code, UI kit và template chất lượng.">
+  <link rel="canonical" href="http://localhost:8080/">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="marketplace-page landing-page">
+<div th:replace="~{fragments :: nav}"></div>
+<main class="page landing-main">
+  <div th:replace="~{fragments :: flash}"></div>
+  <section class="landing-hero">
+    <div class="landing-hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot"></span>NỀN TẢNG DÀNH CHO NHÀ SÁNG TẠO SỐ</p>
+      <h1>Tài nguyên tốt.<br><span>Ý tưởng đi xa.</span></h1>
+      <p>UTECommerce là nơi khám phá và sở hữu source code, UI kit cùng template được tuyển chọn — để bạn tập trung xây dựng điều tiếp theo.</p>
+      <div class="landing-trust"><span><b>✓</b> Thanh toán QR SePay</span><span><b>✓</b> License theo đơn hàng</span><span><b>✓</b> Tải file an toàn</span></div>
+    </div>
+    <aside class="landing-showcase">
+      <div class="showcase-top"><span class="showcase-mark">U&lt;&gt;</span><span class="showcase-tag">DIGITAL MARKETPLACE</span></div>
+      <div class="showcase-lines"><i></i><i></i><i></i></div>
+      <div class="showcase-flow"><div><span>01</span><b>Tìm cảm hứng</b></div><span aria-hidden="true">→</span><div><span>02</span><b>Sở hữu tài nguyên</b></div><span aria-hidden="true">→</span><div><span>03</span><b>Bắt đầu sáng tạo</b></div></div>
+      <div class="showcase-glow"></div>
+    </aside>
+  </section>
+
+  <section class="landing-section" aria-labelledby="landing-benefits-title">
+    <div class="landing-section-heading"><p class="eyebrow">MỘT NƠI, NHIỀU KHẢ NĂNG</p><h2 id="landing-benefits-title">Ít tìm kiếm hơn. Nhiều thời gian sáng tạo hơn.</h2><p>Tài nguyên số và trải nghiệm sở hữu được kết nối trong một marketplace.</p></div>
+    <div class="landing-benefit-grid">
+      <article class="landing-benefit"><span class="benefit-icon">◇</span><h3>Tài nguyên hữu ích</h3><p>Khám phá source code, UI kit và template phục vụ những dự án thật.</p></article>
+      <article class="landing-benefit"><span class="benefit-icon">↗</span><h3>Sở hữu rõ ràng</h3><p>Thanh toán được đối chiếu với đơn hàng; license và quyền tải gắn với tài khoản.</p></article>
+      <article class="landing-benefit"><span class="benefit-icon">✳</span><h3>Dành cho nhà sáng tạo</h3><p>Đưa sản phẩm số của bạn đến người đang tìm đúng công cụ để bắt đầu.</p></article>
+    </div>
+  </section>
+
+  <section class="landing-section landing-categories" aria-labelledby="landing-categories-title">
+    <div class="landing-section-heading"><p class="eyebrow">BẮT ĐẦU TỪ ĐIỀU BẠN CẦN</p><h2 id="landing-categories-title">Khám phá theo danh mục</h2></div>
+    <div class="landing-category-grid"><article th:each="category,iter : ${categories}" class="landing-category" th:classappend="${' landing-category-' + (iter.index % 3)}"><span th:text="${category.name}">Source Code</span><small>Tài nguyên số được tuyển chọn</small></article></div>
+  </section>
+
+  <section class="landing-process" aria-labelledby="landing-process-title">
+    <div><p class="eyebrow">RÕ RÀNG TỪ ĐẦU ĐẾN CUỐI</p><h2 id="landing-process-title">Từ khám phá đến bắt đầu sáng tạo</h2><p>Chọn sản phẩm phù hợp, thanh toán bằng QR và nhận quyền tải sau khi giao dịch được xác nhận.</p></div>
+    <ol class="landing-steps"><li><span>01</span><div><b>Chọn tài nguyên</b><small>Tìm kiếm và xem chi tiết sản phẩm.</small></div></li><li><span>02</span><div><b>Thanh toán SePay</b><small>Quét QR và hệ thống tự kiểm tra giao dịch.</small></div></li><li><span>03</span><div><b>Nhận license, tải file</b><small>Mở đơn hàng để truy cập sản phẩm đã mua.</small></div></li></ol>
+  </section>
+
+  <section class="landing-creator"><div><p class="eyebrow">DÀNH CHO NHÀ SÁNG TẠO</p><h2>Sản phẩm của bạn xứng đáng được tìm thấy.</h2><p>Đăng ký tài khoản, gửi sản phẩm để xét duyệt và quản lý thu nhập từ một nơi.</p></div></section>
+</main>
+<footer class="market-footer"><span>© UTECommerce · Digital Marketplace</span></footer>
+</body>
+</html>

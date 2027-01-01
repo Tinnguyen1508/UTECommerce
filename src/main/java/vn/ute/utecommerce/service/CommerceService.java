@@ -1,0 +1,625 @@
+package vn.ute.utecommerce.service;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CommerceService {
+    private final JdbcTemplate jdbc;
+    private final LicenseCryptoService licenseCrypto;
+    private final PrivateFileStorageService fileStorage;
+    private final NotificationService notificationService;
+    private final SecurityAuditService audit;
+    private final SecureRandom random = new SecureRandom();
+
+    public CommerceService(JdbcTemplate jdbc, LicenseCryptoService licenseCrypto,
+                           PrivateFileStorageService fileStorage, NotificationService notificationService,
+                           SecurityAuditService audit) {
+        this.jdbc = jdbc;
+        this.licenseCrypto = licenseCrypto;
+        this.fileStorage = fileStorage;
+        this.notificationService = notificationService;
+        this.audit = audit;
+    }
+
+    public long userId(String email) {
+        Long id = jdbc.queryForObject("select id from users where lower(email) = lower(?)", Long.class, email);
+        if (id == null) throw new IllegalArgumentException("Không tìm thấy tài khoản.");
+        return id;
+    }
+
+    public List<Map<String, Object>> products() {
+        return jdbc.queryForList("""
+            select p.id, p.name, p.slug, p.description, p.price_vnd, c.name as category,
+                   u.full_name as author,
+                   (select pv.version from product_versions pv where pv.product_id = p.id
+                    order by pv.created_at desc limit 1) as version
+            from products p
+            join categories c on c.id = p.category_id
+            join users u on u.id = p.author_id
+            where p.status = 'APPROVED' and c.active = true
+            order by p.created_at desc, p.id desc
+            """);
+    }
+
+    public List<Map<String, Object>> cart(String email) {
+        return jdbc.queryForList("""
+            select p.id, p.name, p.price_vnd, p.slug
+            from cart_items ci
+            join users u on u.id = ci.user_id
+            join products p on p.id = ci.product_id
+            where u.email = ? and p.status = 'APPROVED'
+            order by ci.created_at desc
+            """, email);
+    }
+
+    public int cartCount(String email) {
+        Integer count = jdbc.queryForObject("""
+            select count(*) from cart_items ci
+            join users u on u.id = ci.user_id
+            join products p on p.id = ci.product_id
+            where u.email = ? and p.status = 'APPROVED'
+            """, Integer.class, email);
+        return count == null ? 0 : count;
+    }
+
+    @Transactional
+    public void addToCart(String email, long productId) {
+        Integer found = jdbc.queryForObject(
+            "select count(*) from products where id = ? and status = 'APPROVED'", Integer.class, productId);
+        if (found == null || found == 0) throw new IllegalArgumentException("Sản phẩm không còn được bán.");
+        jdbc.update("""
+            insert into cart_items(user_id, product_id) values (?, ?)
+            on conflict (user_id, product_id) do nothing
+            """, userId(email), productId);
+    }
+
+    @Transactional
+    public String checkoutProduct(String email, String affiliateCode, String rawSessionId,
+                                  String provider, long productId) {
+        addToCart(email, productId);
+        return checkout(email, affiliateCode, rawSessionId, provider, List.of(productId));
+    }
+
+    @Transactional
+    public void removeFromCart(String email, long productId) {
+        jdbc.update("""
+            delete from cart_items ci using users u
+            where ci.user_id = u.id and u.email = ? and ci.product_id = ?
+            """, email, productId);
+    }
+
+    public String checkout(String email) {
+        return checkout(email, null, null, "DEMO");
+    }
+
+    public String checkout(String email, String affiliateCode) {
+        return checkout(email, affiliateCode, null, "DEMO");
+    }
+
+    public String checkout(String email, String affiliateCode, String rawSessionId) {
+        return checkout(email, affiliateCode, rawSessionId, "DEMO");
+    }
+
+    @Transactional
+    public String checkout(String email, String affiliateCode, String rawSessionId, String provider) {
+        return checkout(email, affiliateCode, rawSessionId, provider, null);
+    }
+
+    @Transactional
+    public String checkout(String email, String affiliateCode, String rawSessionId,
+                           String provider, List<Long> selectedProductIds) {
+        long buyerId = userId(email);
+        String sessionId;
+        try { sessionId = UUID.fromString(rawSessionId).toString(); }
+        catch (Exception ignored) { sessionId = UUID.randomUUID().toString(); }
+        jdbc.update("""
+            insert into traffic_sessions(id, visitor_hash, user_id, utm_source, device_type, started_at, last_seen_at)
+            values (cast(? as uuid), ?, ?, 'direct/unknown', 'unknown', now(), now())
+            on conflict (id) do update set user_id = coalesce(traffic_sessions.user_id, excluded.user_id),
+                                          last_seen_at = now()
+            """, sessionId, sha256(sessionId), buyerId);
+        List<Map<String, Object>> items = cart(email);
+        if (selectedProductIds != null) {
+            if (selectedProductIds.isEmpty()) throw new IllegalStateException("Hãy chọn ít nhất một sản phẩm để thanh toán.");
+            java.util.Set<Long> selected = new java.util.HashSet<>(selectedProductIds);
+            items = items.stream().filter(item -> selected.contains(((Number) item.get("id")).longValue())).toList();
+            if (items.isEmpty()) throw new IllegalStateException("Các sản phẩm đã chọn không còn trong giỏ hàng.");
+        }
+        if (items.isEmpty()) throw new IllegalStateException("Giỏ hàng đang trống.");
+        long total = items.stream().mapToLong(item -> ((Number) item.get("price_vnd")).longValue()).sum();
+        String orderNo = "UTE-" + LocalDateTime.now().toString().replaceAll("[^0-9]", "").substring(0, 14)
+            + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+
+        Long orderId = jdbc.queryForObject("""
+            insert into orders(order_no, user_id, email_snapshot, total_vnd, session_id, status, expires_at)
+            values (?, ?, ?, ?, cast(? as uuid), 'PENDING', now() + interval '15 minutes')
+            returning id
+            """, Long.class, orderNo, buyerId, email, total, sessionId);
+
+        for (Map<String, Object> item : items) {
+            long productId = ((Number) item.get("id")).longValue();
+            Map<String, Object> product = jdbc.queryForMap("""
+                select p.id, p.author_id, p.name, p.price_vnd, pv.id as version_id
+                from products p
+                join lateral (
+                    select id from product_versions where product_id = p.id
+                    order by created_at desc limit 1
+                ) pv on true
+                where p.id = ? and p.status = 'APPROVED'
+                """, productId);
+            Long affiliateLinkId = null;
+            if (affiliateCode != null && !affiliateCode.isBlank()) {
+                List<Map<String, Object>> links = jdbc.queryForList("""
+                    select al.id from affiliate_links al
+                    where al.code = ? and al.product_id = ? and al.active = true
+                      and al.affiliate_id <> ?
+                    """, affiliateCode, productId, buyerId);
+                if (!links.isEmpty()) affiliateLinkId = ((Number) links.getFirst().get("id")).longValue();
+            }
+            jdbc.update("""
+                insert into order_items(order_id, product_id, version_id, author_id, name_snapshot, price_vnd, affiliate_link_id)
+                values (?, ?, ?, ?, ?, ?, ?)
+                """, orderId, productId, product.get("version_id"), product.get("author_id"),
+                product.get("name"), product.get("price_vnd"), affiliateLinkId);
+        }
+        String txnRef = "VNPAY".equals(provider) ? orderNo
+            : "SEPAY".equals(provider) ? "UTE" + String.format("%012d", orderId)
+            : orderNo + "-DEMO";
+        jdbc.update("""
+            insert into payments(order_id, provider, txn_ref, amount_vnd, status)
+            values (?, ?, ?, ?, 'PENDING')
+            """, orderId, provider, txnRef, total);
+        for (Map<String, Object> item : items) {
+            jdbc.update("delete from cart_items where user_id = ? and product_id = ?", buyerId, item.get("id"));
+        }
+        return orderNo;
+    }
+
+    @Transactional
+    public Map<String, Object> orderForUser(String email, String orderNo) {
+        List<Long> expiredIds = jdbc.query("""
+            update orders o set status = 'EXPIRED'
+            from users u
+            where o.user_id = u.id and o.order_no = ? and u.email = ?
+              and o.status = 'PENDING' and o.expires_at <= now()
+            returning o.id
+            """, (rs, row) -> rs.getLong(1), orderNo, email);
+        if (!expiredIds.isEmpty()) {
+            jdbc.update("update payments set status = 'FAILED' where order_id = ? and status = 'PENDING'", expiredIds.getFirst());
+        }
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            select o.id, o.order_no, o.total_vnd, o.status, o.created_at, o.paid_at,
+                   p.status as payment_status, p.provider, p.txn_ref,
+                   floor(extract(epoch from o.expires_at) * 1000)::bigint as expires_at_ms
+            from orders o
+            join users u on u.id = o.user_id
+            left join payments p on p.order_id = o.id
+            where o.order_no = ? and u.email = ?
+            """, orderNo, email);
+        if (rows.isEmpty()) throw new IllegalArgumentException("Không tìm thấy đơn hàng của bạn.");
+        return rows.getFirst();
+    }
+
+    public List<Map<String, Object>> orderItemsForUser(String email, String orderNo) {
+        return jdbc.queryForList("""
+            select oi.name_snapshot, oi.price_vnd
+            from orders o join users u on u.id = o.user_id
+            join order_items oi on oi.order_id = o.id
+            where o.order_no = ? and u.email = ?
+            order by oi.id
+            """, orderNo, email);
+    }
+
+    @Transactional
+    public void payDemo(String email, String orderNo) {
+        Map<String, Object> order = orderForUser(email, orderNo);
+        if ("PAID".equals(order.get("status"))) return;
+        if (!"PENDING".equals(order.get("status")) || !"DEMO".equals(order.get("provider"))) {
+            throw new IllegalStateException("Đơn không ở trạng thái thanh toán demo.");
+        }
+        long orderId = ((Number) order.get("id")).longValue();
+        jdbc.update("""
+            update payments set status = 'SUCCESS', paid_at = now()
+            where order_id = ? and status = 'PENDING' and provider = 'DEMO'
+            """, orderId);
+        int changed = jdbc.update("""
+            update orders set status = 'PAID', paid_at = coalesce(paid_at, now())
+            where id = ? and status = 'PENDING'
+            """, orderId);
+        if (changed > 0) finishPaidOrder(orderId, userId(email), orderNo, "Thanh toán mô phỏng thành công.");
+    }
+
+    @Transactional
+    public String processVnpayResult(String orderNo, String txnNo, long amountInCents, boolean success) {
+        return processPaymentResult("VNPAY", orderNo, txnNo, amountInCents, 100L, success);
+    }
+
+    @Transactional
+    public String processSePayResult(String paymentCode, String transactionId, long amountVnd) {
+        return processPaymentResult("SEPAY", paymentCode, transactionId, amountVnd, 1L, true);
+    }
+
+    private String processPaymentResult(String provider, String paymentRef, String txnNo,
+                                        long receivedAmount, long amountMultiplier, boolean success) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            select o.id, o.order_no, o.user_id, o.email_snapshot, o.total_vnd, o.status,
+                   (o.status = 'PENDING' and o.expires_at <= now()) as expired, p.status as payment_status
+            from orders o join payments p on p.order_id = o.id
+            where p.provider = ? and p.txn_ref = ?
+            for update of o, p
+            """, provider, paymentRef);
+        if (rows.isEmpty()) return "ORDER_NOT_FOUND";
+        Map<String, Object> order = rows.getFirst();
+        long orderId = ((Number) order.get("id")).longValue();
+        String orderNo = (String) order.get("order_no");
+        long expectedAmount = Math.multiplyExact(((Number) order.get("total_vnd")).longValue(), amountMultiplier);
+        if (expectedAmount != receivedAmount) return "INVALID_AMOUNT";
+        if (Boolean.TRUE.equals(order.get("expired")) || "EXPIRED".equals(order.get("status"))) {
+            jdbc.update("update orders set status = 'EXPIRED' where id = ? and status = 'PENDING'", orderId);
+            if (success) {
+                jdbc.update("""
+                    update payments set status = 'SUCCESS', provider_txn_no = ?, paid_at = now()
+                    where order_id = ? and provider = ? and status in ('PENDING', 'FAILED')
+                    """, txnNo, orderId, provider);
+                notifyAdminsLatePayment(orderNo, txnNo, receivedAmount, amountMultiplier);
+            } else {
+                jdbc.update("update payments set status = 'FAILED' where order_id = ? and provider = ? and status = 'PENDING'", orderId, provider);
+            }
+            return "ORDER_EXPIRED";
+        }
+        if ("PAID".equals(order.get("status"))) return "ALREADY_PAID";
+        if (!"PENDING".equals(order.get("status"))) return "ORDER_NOT_PENDING";
+        if (!success) {
+            jdbc.update("update payments set status = 'FAILED' where order_id = ? and status = 'PENDING'", orderId);
+            jdbc.update("update orders set status = 'FAILED' where id = ? and status = 'PENDING'", orderId);
+            return "FAILED";
+        }
+        jdbc.update("""
+            update payments set status = 'SUCCESS', provider_txn_no = ?, paid_at = now()
+            where order_id = ? and provider = ? and status = 'PENDING'
+            """, txnNo, orderId, provider);
+        int changed = jdbc.update("""
+            update orders set status = 'PAID', paid_at = coalesce(paid_at, now())
+            where id = ? and status = 'PENDING'
+            """, orderId);
+        if (changed > 0) {
+            String paymentMessage = "SEPAY".equals(provider)
+                ? "SePay đã xác nhận chuyển khoản ngân hàng."
+                : "VNPay đã xác nhận thanh toán.";
+            finishPaidOrder(orderId, ((Number) order.get("user_id")).longValue(), orderNo, paymentMessage);
+            return "SUCCESS";
+        }
+        return "ALREADY_PAID";
+    }
+
+    private void notifyAdminsLatePayment(String orderNo, String transactionId, long receivedAmount, long amountMultiplier) {
+        long amountVnd = amountMultiplier == 100L ? receivedAmount / 100L : receivedAmount;
+        String message = "Đơn " + orderNo + " nhận được thanh toán sau hạn. Giao dịch " + transactionId
+            + ", số tiền " + String.format("%,d", amountVnd).replace(',', '.') + " VND cần được kiểm tra/hoàn tiền.";
+        List<Long> admins = jdbc.query("select ur.user_id from user_roles ur join roles r on r.id = ur.role_id where r.code = 'ADMIN'",
+            (rs, row) -> rs.getLong(1));
+        for (Long adminId : admins) {
+            jdbc.update("insert into notifications(user_id, type, title, body, target_url) values (?, 'LATE_PAYMENT', 'Thanh toán đến sau hạn', ?, '/admin/dashboard')",
+                adminId, message);
+            notificationService.publish(adminId, "Thanh toán đến sau hạn", message, "/admin/dashboard");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isPaidForUser(String email, String orderNo) {
+        return !jdbc.queryForList("select 1 from orders o join users u on u.id = o.user_id where o.order_no = ? and u.email = ? and o.status = 'PAID'",
+            orderNo, email).isEmpty();
+    }
+
+    private void finishPaidOrder(long orderId, long buyerId, String orderNo, String paymentMessage) {
+        List<Map<String, Object>> items = jdbc.queryForList("""
+            select oi.id, oi.author_id, oi.price_vnd, oi.name_snapshot, al.affiliate_id
+            from order_items oi left join affiliate_links al on al.id = oi.affiliate_link_id
+            where oi.order_id = ?
+            """, orderId);
+        for (Map<String, Object> item : items) {
+            long itemId = ((Number) item.get("id")).longValue();
+            long price = ((Number) item.get("price_vnd")).longValue();
+            String licenseKey = newLicenseKey();
+            jdbc.update("""
+                insert into licenses(order_item_id, key_hash, signed_payload, signature, key_id, max_devices)
+                values (?, ?, ?, ?, ?, 2)
+                on conflict (order_item_id) do nothing
+                """, itemId, sha256(licenseKey), licenseKey, licenseCrypto.sign(licenseKey), licenseCrypto.keyId());
+            boolean hasAffiliate = item.get("affiliate_id") != null;
+            long authorShare = price * 70 / 100;
+            long affiliateShare = hasAffiliate ? price * 10 / 100 : 0;
+            jdbc.update("""
+                insert into commissions(order_item_id, author_id, affiliate_id, author_vnd, affiliate_vnd, platform_vnd)
+                values (?, ?, ?, ?, ?, ?)
+                on conflict (order_item_id) do nothing
+                """, itemId, item.get("author_id"), item.get("affiliate_id"), authorShare,
+                affiliateShare, price - authorShare - affiliateShare);
+            jdbc.update("""
+                insert into wallet_ledger(author_id, entry_type, amount_vnd, source_commission_id, description)
+                select c.author_id, 'SALE_EARNING', c.author_vnd, c.id, 'Thu nhập từ đơn ' || o.order_no
+                from commissions c
+                join order_items oi on oi.id = c.order_item_id
+                join orders o on o.id = oi.order_id
+                where c.order_item_id = ? and c.author_vnd > 0
+                on conflict (source_commission_id) do nothing
+                """, itemId);
+            long authorId = ((Number) item.get("author_id")).longValue();
+            String productName = String.valueOf(item.get("name_snapshot"));
+            String authorNotification = "Sản phẩm “" + productName + "” vừa được mua trong đơn " + orderNo
+                + ". Thu nhập " + String.format("%,d", authorShare).replace(',', '.') + " VND đã được cộng vào ví.";
+            jdbc.update("""
+                insert into notifications(user_id, type, title, body, target_url)
+                values (?, 'PRODUCT_SOLD', 'Sản phẩm đã được mua', ?, '/author/wallet')
+                """, authorId, authorNotification);
+            notificationService.publish(authorId, "Sản phẩm đã được mua", authorNotification, "/author/wallet");
+        }
+        jdbc.update("""
+            insert into notifications(user_id, type, title, body, target_url)
+            values (?, 'ORDER_PAID', 'Thanh toán thành công', ?, ?)
+            """, buyerId, "Đơn " + orderNo + ": " + paymentMessage, "/orders/" + orderNo);
+        notificationService.publish(buyerId, "Thanh toán thành công",
+            "Đơn " + orderNo + ": " + paymentMessage, "/orders/" + orderNo);
+        jdbc.update("""
+            insert into tracking_events(event_uuid, session_id, user_id, product_id, order_id, event_type, page_path, properties)
+            select ?, o.session_id, o.user_id, oi.product_id, o.id, 'purchase', '/orders',
+                   jsonb_build_object('source', 'server', 'payment', 'paid')
+            from orders o join order_items oi on oi.order_id = o.id
+            where o.id = ? and o.session_id is not null
+            order by oi.id limit 1
+            on conflict do nothing
+            """, UUID.randomUUID(), orderId);
+    }
+
+    public List<Map<String, Object>> orders(String email) {
+        return jdbc.queryForList("""
+            select o.order_no, o.total_vnd, o.status, o.created_at, o.paid_at, p.provider,
+                   count(oi.id) as item_count
+            from orders o join users u on u.id = o.user_id
+            left join order_items oi on oi.order_id = o.id
+            left join payments p on p.order_id = o.id
+            where u.email = ?
+            group by o.id, p.provider
+            order by o.created_at desc
+            """, email);
+    }
+
+    public List<Map<String, Object>> orderItems(String email, String orderNo) {
+        orderForUser(email, orderNo);
+        return jdbc.queryForList("""
+            select oi.name_snapshot, oi.price_vnd, pv.version
+            from order_items oi
+            join orders o on o.id = oi.order_id
+            join users u on u.id = o.user_id
+            join product_versions pv on pv.id = oi.version_id
+            where o.order_no = ? and u.email = ?
+            order by oi.id
+            """, orderNo, email);
+    }
+
+    public List<Map<String, Object>> licenses(String email) {
+        return jdbc.queryForList("""
+            select l.id, l.signed_payload as license_key, l.signature, l.key_id, l.status,
+                   l.max_devices, l.issued_at, oi.name_snapshot, o.order_no,
+                   count(la.id) filter (where la.status = 'ACTIVE') as active_devices
+            from licenses l
+            join order_items oi on oi.id = l.order_item_id
+            join orders o on o.id = oi.order_id
+            join users u on u.id = o.user_id
+            left join license_activations la on la.license_id = l.id
+            where u.email = ?
+            group by l.id, oi.name_snapshot, o.order_no
+            order by l.issued_at desc
+            """, email);
+    }
+
+    @Transactional
+    public byte[] download(String email, long licenseId) {
+        Map<String, Object> row = jdbc.queryForMap("""
+            select l.id, l.signed_payload, l.signature, l.key_id, l.status as license_status,
+                   o.status as order_status, oi.name_snapshot, pv.version, pv.storage_key
+            from licenses l
+            join order_items oi on oi.id = l.order_item_id
+            join orders o on o.id = oi.order_id
+            join users u on u.id = o.user_id
+            join product_versions pv on pv.id = oi.version_id
+            where l.id = ? and u.email = ?
+            """, licenseId, email);
+        boolean signatureValid = licenseCrypto.verify((String) row.get("signed_payload"), (String) row.get("signature"))
+            || ("DEMO-SIMULATED".equals(row.get("signature")) && "DEMO".equals(row.get("key_id")));
+        if (!"ACTIVE".equals(row.get("license_status")) || !"PAID".equals(row.get("order_status")) || !signatureValid) {
+            audit.record(email, "DOWNLOAD", "DENIED", "LICENSE", Long.toString(licenseId), "not_paid_or_invalid");
+            throw new IllegalStateException("License không còn quyền tải file hoặc chữ ký không hợp lệ.");
+        }
+        byte[] actualFile = fileStorage.readIfPresent((String) row.get("storage_key"));
+        if (actualFile != null) {
+            jdbc.update("""
+                insert into download_logs(license_id, version_id, result)
+                select ?, pv.id, 'SUCCESS' from order_items oi
+                join product_versions pv on pv.id = oi.version_id
+                where oi.id = (select order_item_id from licenses where id = ?)
+                """, licenseId, licenseId);
+            return actualFile;
+        }
+        try {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(buffer, StandardCharsets.UTF_8)) {
+                zip.putNextEntry(new ZipEntry("README.txt"));
+                String text = "UTECommerce - Goi demo\nSan pham: " + row.get("name_snapshot")
+                    + "\nPhien ban: " + row.get("version")
+                    + "\nLicense demo: " + row.get("signed_payload")
+                    + "\nDay la tep mau phuc vu trinh dien do an.\n";
+                zip.write(text.getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+            jdbc.update("""
+                insert into download_logs(license_id, version_id, result)
+                select ?, pv.id, 'SUCCESS'
+                from order_items oi
+                join product_versions pv on pv.id = oi.version_id
+                where oi.id = (select order_item_id from licenses where id = ?)
+                """, licenseId, licenseId);
+            return buffer.toByteArray();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Không tạo được file demo.", ex);
+        }
+    }
+
+    public List<Map<String, Object>> authorProducts(String email) {
+        return jdbc.queryForList("""
+            select p.id, p.name, p.slug, p.description, p.price_vnd, p.category_id, p.demo_url, p.status, p.created_at,
+                   c.name as category_name,
+                   coalesce((select string_agg(pi.url, E'\\n' order by pi.position) from product_images pi where pi.product_id=p.id), '') as preview_image_urls,
+                   (select pr.reason from product_reviews pr where pr.product_id = p.id order by pr.created_at desc limit 1) as review_reason
+            from products p join users u on u.id = p.author_id join categories c on c.id = p.category_id
+            where u.email = ? order by p.created_at desc
+            """, email);
+    }
+
+    public List<Map<String, Object>> authorCategories() {
+        return jdbc.queryForList("select id, name from categories where active = true order by name");
+    }
+
+    @Transactional
+    public void submitProduct(String email, String name, String description, long price, MultipartFile upload) {
+        Long categoryId = jdbc.queryForObject("select id from categories where slug = 'source-code'", Long.class);
+        submitProduct(email, name, description, price, categoryId, null, null, upload);
+    }
+
+    @Transactional
+    public void submitProduct(String email, String name, String description, long price,
+                              long categoryId, String demoUrl, String previewImageUrls, MultipartFile upload) {
+        if (name == null || name.isBlank() || name.length() > 255) throw new IllegalArgumentException("Tên sản phẩm không hợp lệ.");
+        if (price < 0) throw new IllegalArgumentException("Giá phải từ 0 đồng trở lên.");
+        if (description != null && description.length() > 5000) throw new IllegalArgumentException("Mô tả quá dài.");
+        if (demoUrl != null && !demoUrl.isBlank() && !demoUrl.matches("https?://.{1,2000}")) throw new IllegalArgumentException("Link demo phải bắt đầu bằng http:// hoặc https://.");
+        List<String> imageUrls = parseImageUrls(previewImageUrls, false);
+        PrivateFileStorageService.StoredFile stored;
+        try { stored = fileStorage.storeZip(upload); }
+        catch (IllegalArgumentException ex) { audit.record(email, "UPLOAD", "FAIL", "PRODUCT_FILE", null, "invalid_zip"); throw ex; }
+        String slug = name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "")
+            + "-" + UUID.randomUUID().toString().substring(0, 6);
+        long authorId = userId(email);
+        Long productId = jdbc.queryForObject("""
+            insert into products(author_id, category_id, name, slug, description, price_vnd, demo_url, status)
+            values (?, ?, ?, ?, ?, ?, ?, 'PENDING') returning id
+            """, Long.class, authorId, categoryId, name.trim(), slug, description, price,
+            demoUrl == null || demoUrl.isBlank() ? null : demoUrl.trim());
+        jdbc.update("""
+            insert into product_versions(product_id, version, storage_key, sha256, size_bytes)
+            values (?, '1.0.0', ?, ?, ?)
+            """, productId, stored.storageKey(), stored.sha256(), stored.sizeBytes());
+        savePreviewImages(productId, imageUrls);
+    }
+
+    @Transactional
+    public void updateAuthorProduct(String email, long productId, String name, String description,
+                                    long price, long categoryId, String demoUrl, String previewImageUrls, MultipartFile upload) {
+        if (name == null || name.isBlank() || name.length() > 255) throw new IllegalArgumentException("Tên sản phẩm không hợp lệ.");
+        if (price < 0 || description != null && description.length() > 5000) throw new IllegalArgumentException("Giá hoặc mô tả không hợp lệ.");
+        if (demoUrl != null && !demoUrl.isBlank() && !demoUrl.matches("https?://.{1,2000}")) throw new IllegalArgumentException("Link demo phải bắt đầu bằng http:// hoặc https://.");
+        Long authorId = userId(email);
+        List<Map<String, Object>> rows = jdbc.queryForList("select status from products where id = ? and author_id = ? for update", productId, authorId);
+        if (rows.isEmpty()) throw new IllegalArgumentException("Không tìm thấy sản phẩm của bạn.");
+        String status = (String) rows.getFirst().get("status");
+        if ("ARCHIVED".equals(status)) throw new IllegalStateException("Không thể sửa sản phẩm đã lưu trữ.");
+        jdbc.update("""
+            update products set name = ?, description = ?, price_vnd = ?, category_id = ?, demo_url = ?,
+                                status = 'PENDING', updated_at = now()
+            where id = ? and author_id = ?
+            """, name.trim(), description, price, categoryId, demoUrl == null || demoUrl.isBlank() ? null : demoUrl.trim(), productId, authorId);
+        if (previewImageUrls != null && !previewImageUrls.isBlank()) savePreviewImages(productId, parseImageUrls(previewImageUrls, true));
+        if (upload != null && !upload.isEmpty()) {
+            PrivateFileStorageService.StoredFile stored;
+            try { stored = fileStorage.storeZip(upload); }
+            catch (IllegalArgumentException ex) { audit.record(email, "UPLOAD", "FAIL", "PRODUCT_FILE", Long.toString(productId), "invalid_zip"); throw ex; }
+            String nextVersion = "1." + (jdbc.queryForObject("select count(*) from product_versions where product_id = ?", Integer.class, productId) + 1) + ".0";
+            jdbc.update("insert into product_versions(product_id, version, storage_key, sha256, size_bytes) values (?, ?, ?, ?, ?)",
+                productId, nextVersion, stored.storageKey(), stored.sha256(), stored.sizeBytes());
+        }
+    }
+
+    private List<String> parseImageUrls(String raw, boolean required) {
+        List<String> urls = raw == null ? List.of() : java.util.Arrays.stream(raw.split("\\R"))
+            .map(String::trim).filter(value -> !value.isBlank()).distinct().toList();
+        if (required && urls.isEmpty()) throw new IllegalArgumentException("Thêm ít nhất một URL ảnh preview công khai.");
+        if (urls.size() > 5) throw new IllegalArgumentException("Tối đa 5 ảnh preview.");
+        for (String url : urls) if (url.length() > 2000 || !url.matches("https?://[^\\s]+"))
+            throw new IllegalArgumentException("Mỗi ảnh cần có URL http:// hoặc https:// hợp lệ.");
+        return urls;
+    }
+
+    private void savePreviewImages(long productId, List<String> urls) {
+        jdbc.update("delete from product_images where product_id=?", productId);
+        for (int i = 0; i < urls.size(); i++) {
+            jdbc.update("insert into product_images(product_id,url,position) values(?,?,?)", productId, urls.get(i), i + 1);
+        }
+    }
+
+    public List<Map<String, Object>> pendingProducts() {
+        return jdbc.queryForList("""
+            select p.id, p.name, p.description, p.price_vnd, p.created_at, u.full_name as author
+            from products p join users u on u.id = p.author_id
+            where p.status = 'PENDING' order by p.created_at
+            """);
+    }
+
+    @Transactional
+    public void reviewProduct(String adminEmail, long productId, boolean approve, String reason) {
+        Long reviewerId = userId(adminEmail);
+        List<Map<String, Object>> products = jdbc.queryForList(
+            "select id, status from products where id = ? for update", productId);
+        if (products.isEmpty() || !"PENDING".equals(products.getFirst().get("status"))) {
+            throw new IllegalStateException("Sản phẩm không còn ở trạng thái chờ duyệt.");
+        }
+        String decision = approve ? "APPROVED" : "REJECTED";
+        jdbc.update("""
+            update products set status = ?, updated_at = now()
+            where id = ? and status = 'PENDING'
+            """, decision, productId);
+        jdbc.update("""
+            insert into product_reviews(product_id, reviewer_id, decision, reason)
+            values (?, ?, ?, ?)
+            """, productId, reviewerId, decision, reason == null ? null : reason.substring(0, Math.min(reason.length(), 1000)));
+        audit.record(adminEmail, "PRODUCT_REVIEW", "SUCCESS", "PRODUCT", Long.toString(productId), decision);
+        Long authorId = jdbc.queryForObject("select author_id from products where id = ?", Long.class, productId);
+        jdbc.update("""
+            insert into notifications(user_id, type, title, body, target_url)
+            values (?, 'PRODUCT_REVIEW', ?, ?, '/author/products')
+            """, authorId, approve ? "Sản phẩm đã được duyệt" : "Sản phẩm bị từ chối",
+            reason == null || reason.isBlank() ? "Sản phẩm đã được " + (approve ? "duyệt." : "từ chối.") : reason);
+        notificationService.publish(authorId, approve ? "Sản phẩm đã được duyệt" : "Sản phẩm bị từ chối",
+            reason == null || reason.isBlank() ? "Sản phẩm đã được " + (approve ? "duyệt." : "từ chối.") : reason,
+            "/author/products");
+    }
+
+    private String newLicenseKey() {
+        byte[] bytes = new byte[12];
+        random.nextBytes(bytes);
+        return "UTE-DEMO-" + HexFormat.of().withUpperCase().formatHex(bytes);
+    }
+
+    private String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+}

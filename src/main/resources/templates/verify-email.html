@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xác thực email · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="auth-layout">
+  <section class="auth-card">
+    <div th:replace="~{fragments :: flash}"></div>
+    <p class="eyebrow">XÁC THỰC TÀI KHOẢN</p>
+    <h1>Nhập mã OTP</h1>
+    <p class="muted">Nhập mã 6 số trong email. Mã hết hạn sau 10 phút và chỉ dùng được một lần.</p>
+    <form th:action="@{/verify-email}" method="post" class="stack-form">
+      <label>Email đăng ký<input type="email" name="email" th:value="${email}" autocomplete="email" required></label>
+      <label>Mã OTP<input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" placeholder="123456" required></label>
+      <button class="button full">Xác thực email →</button>
+    </form>
+    <details>
+      <summary>Chưa nhận được mã?</summary>
+      <form th:action="@{/verify-email/resend}" method="post" class="stack-form">
+        <label>Email đăng ký<input type="email" name="email" th:value="${email}" required></label>
+        <button class="button outline">Gửi mã OTP mới</button>
+      </form>
+    </details>
+    <a th:href="@{/login}">← Quay lại đăng nhập</a>
+  </section>
+</main>
+</body></html>

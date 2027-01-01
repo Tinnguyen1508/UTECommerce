@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tạo tài khoản · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="auth-layout">
+  <section class="auth-card auth-card-modern">
+    <div th:replace="~{fragments :: flash}"></div>
+    <p class="auth-eyebrow">THAM GIA UTECOMMERCE</p>
+    <h1>Tạo tài khoản</h1>
+    <form th:action="@{/register}" method="post" class="stack-form auth-form">
+      <label>Họ tên<input name="fullName" maxlength="255" autocomplete="name" required></label>
+      <label>Email<input type="email" name="email" autocomplete="email" required></label>
+      <label>Mật khẩu<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+      <button class="button full" type="submit">Đăng ký <span aria-hidden="true">→</span></button>
+    </form>
+    <div class="auth-switch"><span>Đã có tài khoản?</span><a th:href="@{/login}">Đăng nhập</a></div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="auth-layout">
+  <section class="auth-card auth-card-modern">
+    <div th:replace="~{fragments :: flash}"></div>
+    <p class="auth-eyebrow">CHÀO MỪNG TRỞ LẠI</p>
+    <h1>Đăng nhập</h1>
+    <p class="auth-intro">Đăng nhập để tiếp tục khám phá UTECommerce.</p>
+    <div class="flash error" th:if="${param.error}">Không đăng nhập được. Kiểm tra email, mật khẩu và xác thực email.</div>
+    <div class="flash success" th:if="${param.logout}">Bạn đã đăng xuất.</div>
+    <form th:action="@{/login}" method="post" class="stack-form auth-form">
+      <label>Email<input type="email" name="username" autocomplete="email" required></label>
+      <label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="button full" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
+    </form>
+    <a class="button outline full auth-back" th:href="@{/}">Quay lại</a>
+    <div class="auth-switch"><span>Chưa có tài khoản?</span><a th:href="@{/register}">Đăng ký ngay</a></div>
+  </section>
+</main>
+</body>
+</html>

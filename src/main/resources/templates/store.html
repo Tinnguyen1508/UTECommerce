@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UTECommerce · Tài nguyên số</title>
+  <meta name="description" content="Khám phá source code và sản phẩm số trên UTECommerce.">
+  <link rel="canonical" href="http://localhost:8080/explore">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="marketplace-page">
+<div th:replace="~{fragments :: nav}"></div>
+<main class="page home-page">
+  <div th:replace="~{fragments :: flash}"></div>
+  <section class="market-hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot"></span>SÀN TÀI NGUYÊN SỐ</p>
+      <h1>Tạo &amp; Sở hữu Sản phẩm Số<br><span>Đáng Tự Hào.</span></h1>
+      <p class="hero-description">Chợ tài nguyên số chất lượng cao cho lập trình viên và nhà sáng tạo. Source code, UI kits và template tuyển chọn. Mua một lần, nhận license vĩnh viễn, tải an toàn.</p>
+      <div class="hero-actions"><a class="button hero-cta" href="#catalog">Khám phá Marketplace <span aria-hidden="true">→</span></a><a class="button hero-secondary" href="#demo-flow-card">Xem demo luồng mua</a></div>
+      <div class="hero-assurances"><span><b>✓</b> License rõ ràng</span><span><b>✓</b> Tải file an toàn</span><span><b>✓</b> Thanh toán SePay / QR</span></div>
+    </div>
+    <aside id="demo-flow-card" class="demo-flow-card" aria-label="Quy trình mua sản phẩm">
+      <div class="flow-heading"><div><span class="flow-kicker">LIVE DEMO INTERACTIVE FLOW</span><h2>Quy trình mua hàng</h2></div><span class="flow-live"><i></i> LIVE</span></div>
+      <div class="flow-steps">
+        <div class="flow-step"><span class="flow-number">01</span><div><b>Khám phá</b></div><span class="flow-arrow">→</span></div>
+        <div class="flow-step"><span class="flow-number">02</span><div><b>Thanh toán SePay</b></div><span class="flow-arrow">→</span></div>
+        <div class="flow-step"><span class="flow-number">03</span><div><b>Nhận License &amp; Tải file ZIP</b></div><span class="flow-check">✓</span></div>
+      </div>
+      <div class="flow-foot"><span class="flow-shield">◆</span> Thanh toán được xác nhận tự động</div>
+    </aside>
+    <span class="hero-orb hero-orb-one"></span><span class="hero-orb hero-orb-two"></span>
+  </section>
+
+  <section id="catalog" class="catalog-section">
+    <form class="catalog-toolbar" th:action="@{/explore}" method="get" role="search">
+      <label class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.2 4.2"></path></svg><input name="q" th:value="${q}" placeholder="Tìm source code, UI kit, template..." aria-label="Tìm sản phẩm"></label>
+      <input type="hidden" name="category" th:value="${selectedCategory}">
+      <div class="category-chips" aria-label="Lọc nhanh theo danh mục"><a class="category-chip" th:classappend="${selectedCategory == '' ? ' active' : ''}" th:href="@{/explore(q=${q},sort=${selectedSort})}">Tất cả <span th:text="${products.size()}">100</span></a><a class="category-chip" th:each="c : ${categories}" th:classappend="${selectedCategory == c.slug ? ' active' : ''}" th:href="@{/explore(q=${q},category=${c.slug},sort=${selectedSort})}" th:text="${c.name}">Danh mục</a></div>
+      <label class="filter-select sort-select"><span>Sắp xếp</span><select name="sort" aria-label="Sắp xếp sản phẩm"><option value="newest" th:selected="${selectedSort == 'newest'}">Mới nhất</option><option value="price-asc" th:selected="${selectedSort == 'price-asc'}">Giá tăng dần</option><option value="price-desc" th:selected="${selectedSort == 'price-desc'}">Giá giảm dần</option><option value="name" th:selected="${selectedSort == 'name'}">Tên A–Z</option></select></label>
+      <button class="button filter-button" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"></path></svg>Lọc</button>
+    </form>
+
+    <div class="market-product-grid">
+      <article class="market-product-card" th:each="p : ${products}">
+        <a class="product-thumb" th:classappend="${'cat-' + p.category_slug}" th:href="@{/products/{slug}(slug=${p.slug})}" th:aria-label="${'Xem ' + p.name}">
+          <span class="category-pill" th:text="${p.category}"></span>
+          <img th:if="${p.preview_url != null}" th:src="${p.preview_url}" th:alt="${'Ảnh xem trước ' + p.name}">
+          <span th:if="${p.preview_url == null}" class="thumb-art" aria-hidden="true"><i></i><b></b><em></em></span>
+          <span class="version-pill" th:text="${p.version != null ? 'v' + p.version : 'DEMO'}"></span>
+        </a>
+        <div class="market-product-body">
+          <div class="product-author"><span class="author-avatar" th:text="${#strings.substring(p.author,0,1)}">U</span><span th:text="${p.author}">UTECommerce</span></div>
+          <h3><a class="market-product-title" th:href="@{/products/{slug}(slug=${p.slug})}" th:text="${p.name}">Product title</a></h3>
+          <p class="market-product-description" th:text="${p.description}">Digital product description.</p>
+          <div class="market-product-footer">
+            <strong class="market-price" th:if="${p.price_vnd > 0}" th:text="${#numbers.formatInteger(p.price_vnd, 1, 'POINT') + ' VND'}">199.000 VND</strong>
+            <span class="free-price-badge" th:if="${p.price_vnd == 0}">Miễn phí</span>
+            <div class="market-product-actions">
+              <form th:if="${currentUser != null}" th:action="@{/wishlist/{id}(id=${p.id})}" method="post"><button class="wishlist-icon-button" type="submit" title="Thêm vào yêu thích" aria-label="Thêm vào yêu thích">♡</button></form>
+              <form th:if="${currentUser != null and sepayConfigured and p.price_vnd > 0}" th:action="@{/checkout/buy-now/{id}(id=${p.id})}" method="post"><button class="button product-add-button" type="submit">Mua ngay</button></form><form th:if="${currentUser != null}" th:action="@{/cart/add/{id}(id=${p.id})}" method="post"><button class="button product-add-button" type="submit">Thêm vào giỏ</button></form>
+              <a th:if="${currentUser == null}" class="button product-add-button" th:href="@{/login}">Đăng nhập</a>
+            </div>
+          </div>
+        </div>
+      </article>
+      <div class="market-empty-state" th:if="${#lists.isEmpty(products)}"><span>⌕</span><b>Chưa tìm thấy sản phẩm</b><p>Thử một từ khóa hoặc bộ lọc khác nhé.</p></div>
+    </div>
+  </section>
+  <section class="marketplace-note"><span class="note-icon">✓</span><div><b>Mua an tâm, sở hữu rõ ràng</b><p>Thanh toán SePay được xác nhận tự động. License và file tải được quản lý theo tài khoản.</p></div><a href="#catalog">Xem sản phẩm <span aria-hidden="true">→</span></a></section>
+</main>
+<footer class="market-footer"><span>© UTECommerce · Marketplace tài nguyên số</span><span>Được xây dựng cho nhà sáng tạo</span></footer>
+</body>
+</html>
