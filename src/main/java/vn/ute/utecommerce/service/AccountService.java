@@ -35,17 +35,41 @@ public class AccountService {
         }
         if (name.isBlank() || name.length() > 255) throw new IllegalArgumentException("Họ tên là bắt buộc (tối đa 255 ký tự).");
         if (password == null || password.length() < 8) throw new IllegalArgumentException("Mật khẩu cần ít nhất 8 ký tự.");
-        try {
-            jdbc.update("""
+        List<Map<String, Object>> existing = jdbc.queryForList("""
+            select id, email_verified from users where lower(email) = ? for update
+            """, normalizedEmail);
+        boolean created = false;
+        Long id;
+        if (!existing.isEmpty()) {
+            Map<String, Object> account = existing.getFirst();
+            if (Boolean.TRUE.equals(account.get("email_verified"))) {
+                throw new IllegalArgumentException("Email đã được đăng ký.");
+            }
+            id = ((Number) account.get("id")).longValue();
+            jdbc.update("update users set password_hash = ?, full_name = ? where id = ?",
+                passwords.encode(password), name, id);
+        } else {
+            int inserted = jdbc.update("""
                 insert into users(email, password_hash, full_name, status, email_verified)
                 values (?, ?, ?, 'ACTIVE', false)
+                on conflict (email) do nothing
                 """, normalizedEmail, passwords.encode(password), name);
-        } catch (DuplicateKeyException ex) {
-            throw new IllegalArgumentException("Email đã được đăng ký.");
+            List<Map<String, Object>> saved = jdbc.queryForList(
+                "select id, email_verified from users where lower(email) = ? for update", normalizedEmail);
+            if (saved.isEmpty()) throw new IllegalStateException("Chưa tạo được tài khoản. Hãy thử lại.");
+            Map<String, Object> account = saved.getFirst();
+            if (inserted == 0 && Boolean.TRUE.equals(account.get("email_verified"))) {
+                throw new IllegalArgumentException("Email đã được đăng ký.");
+            }
+            id = ((Number) account.get("id")).longValue();
+            created = inserted == 1;
+            if (!created) {
+                jdbc.update("update users set password_hash = ?, full_name = ? where id = ?",
+                    passwords.encode(password), name, id);
+            }
         }
-        Long id = jdbc.queryForObject("select id from users where email = ?", Long.class, normalizedEmail);
         Long roleId = jdbc.queryForObject("select id from roles where code = 'CUSTOMER'", Long.class);
-        jdbc.update("insert into user_roles(user_id, role_id) values (?, ?)", id, roleId);
+        jdbc.update("insert into user_roles(user_id, role_id) values (?, ?) on conflict do nothing", id, roleId);
         emailVerification.sendVerification(id, normalizedEmail, name);
     }
 

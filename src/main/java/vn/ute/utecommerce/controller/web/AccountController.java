@@ -9,15 +9,21 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.mail.MailException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import vn.ute.utecommerce.service.AccountService;
+import vn.ute.utecommerce.service.PasswordResetService;
 
 @Controller
 public class AccountController {
+    private static final Logger log = LoggerFactory.getLogger(AccountController.class);
     private final AccountService accounts;
+    private final PasswordResetService passwordResets;
 
-    public AccountController(AccountService accounts) {
+    public AccountController(AccountService accounts, PasswordResetService passwordResets) {
         this.accounts = accounts;
+        this.passwordResets = passwordResets;
     }
 
     @GetMapping("/register")
@@ -28,7 +34,7 @@ public class AccountController {
                            @RequestParam String password, RedirectAttributes flash) {
         try {
             accounts.register(email, fullName, password);
-            flash.addFlashAttribute("success", "Mã OTP đã được gửi đến email của bạn. Mã có hiệu lực trong 10 phút.");
+            flash.addFlashAttribute("success", "Mã OTP đã được gửi đến email. Nếu tài khoản chưa xác thực, bạn có thể dùng mã mới trong 10 phút.");
             flash.addAttribute("email", email.trim().toLowerCase());
             return "redirect:/verify-email";
         } catch (MailException ex) {
@@ -69,6 +75,52 @@ public class AccountController {
         flash.addFlashAttribute("success", "Nếu tài khoản chưa xác thực, mã OTP mới sẽ được gửi đến email đó.");
         flash.addAttribute("email", email.trim().toLowerCase());
         return "redirect:/verify-email";
+    }
+
+    @GetMapping("/forgot-password")
+    public String forgotPasswordPage() { return "forgot-password"; }
+
+    @PostMapping("/forgot-password")
+    public String requestPasswordReset(@RequestParam String email, RedirectAttributes flash) {
+        try {
+            passwordResets.requestReset(email);
+            flash.addFlashAttribute("success",
+                "Nếu email thuộc tài khoản đã xác thực, liên kết đặt lại mật khẩu sẽ được gửi. Kiểm tra cả thư mục spam.");
+        } catch (MailException ex) {
+            log.warn("Password reset email could not be sent");
+            flash.addFlashAttribute("success",
+                "Nếu email thuộc tài khoản đã xác thực, liên kết đặt lại mật khẩu sẽ được gửi. Kiểm tra cả thư mục spam.");
+        }
+        return "redirect:/forgot-password";
+    }
+
+    @GetMapping("/reset-password")
+    public String resetPasswordPage(@RequestParam(required = false) Long id,
+                                    @RequestParam(required = false) String token, Model model) {
+        model.addAttribute("tokenId", id);
+        model.addAttribute("token", token == null ? "" : token);
+        model.addAttribute("tokenValid", passwordResets.isTokenValid(id, token));
+        return "reset-password";
+    }
+
+    @PostMapping("/reset-password")
+    public String resetPassword(@RequestParam Long id, @RequestParam String token,
+                                @RequestParam String password, @RequestParam String confirmPassword,
+                                Model model, RedirectAttributes flash) {
+        if (password == null || password.length() < 8) {
+            model.addAttribute("error", "Mật khẩu cần ít nhất 8 ký tự.");
+        } else if (!password.equals(confirmPassword)) {
+            model.addAttribute("error", "Hai mật khẩu chưa khớp.");
+        } else if (!passwordResets.resetPassword(id, token, password)) {
+            model.addAttribute("error", "Liên kết đặt lại đã hết hạn, đã dùng hoặc không hợp lệ.");
+        } else {
+            flash.addFlashAttribute("success", "Đã đổi mật khẩu. Bạn có thể đăng nhập bằng mật khẩu mới.");
+            return "redirect:/login";
+        }
+        model.addAttribute("tokenId", id);
+        model.addAttribute("token", token);
+        model.addAttribute("tokenValid", passwordResets.isTokenValid(id, token));
+        return "reset-password";
     }
 
     @GetMapping("/account/roles")

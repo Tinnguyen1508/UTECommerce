@@ -17,9 +17,11 @@
     <form th:action="@{/login}" method="post" class="stack-form auth-form">
       <label>Email<input type="email" name="username" autocomplete="email" required></label>
       <label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required></label>
+      <a class="muted small" th:href="@{/forgot-password}">Quên mật khẩu?</a>
       <button class="button full" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
     </form>
     <a class="button outline full auth-back" th:href="@{/}">Quay lại</a>
+    <div class="auth-switch"><a th:href="@{/verify-email}">Chưa xác thực email? Nhập mã OTP</a></div>
     <div class="auth-switch"><span>Chưa có tài khoản?</span><a th:href="@{/register}">Đăng ký ngay</a></div>
   </section>
 </main>

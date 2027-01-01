@@ -28,7 +28,7 @@ public class SecurityConfig {
             .sessionManagement(s -> s.maximumSessions(-1).sessionRegistry(sessions()))
             .csrf(csrf -> csrf.ignoringRequestMatchers("/api/track", "/api/payment/vnpay-ipn", "/api/payment/sepay-webhook"))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/login", "/register", "/products/**", "/a/**", "/payment/vnpay-return", "/api/payment/vnpay-ipn", "/api/payment/sepay-webhook", "/css/**", "/js/**", "/robots.txt", "/sitemap.xml", "/error", "/api/track").permitAll()
+                .requestMatchers("/", "/login", "/register", "/verify-email", "/verify-email/**", "/forgot-password", "/reset-password", "/products/**", "/a/**", "/payment/vnpay-return", "/api/payment/vnpay-ipn", "/api/payment/sepay-webhook", "/css/**", "/js/**", "/robots.txt", "/sitemap.xml", "/error", "/api/track").permitAll()
                 .requestMatchers("/account/roles").access(new org.springframework.security.web.access.expression.WebExpressionAuthorizationManager(
                     "isAuthenticated() and !hasRole('ADMIN')"))
                 .requestMatchers("/admin/**").hasRole("ADMIN")
