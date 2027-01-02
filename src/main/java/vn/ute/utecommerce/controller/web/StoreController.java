@@ -9,6 +9,7 @@ import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.ResponseCookie;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.ContentDisposition;
@@ -18,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -41,6 +43,8 @@ public class StoreController {
     private final vn.ute.utecommerce.service.ProductFeedbackService feedback;
     private final vn.ute.utecommerce.service.RecentlyViewedService recentlyViewed;
     private final vn.ute.utecommerce.service.PromotionService promotions;
+    @Value("${app.public-base-url:http://localhost:8080}")
+    private String publicBaseUrl;
 
     public StoreController(CommerceService commerce,
                            vn.ute.utecommerce.service.CatalogMarketingService catalog,
@@ -92,10 +96,12 @@ public class StoreController {
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName()))
             recentlyViewed.record(auth.getName(), ((Number) product.get("id")).longValue());
         model.addAttribute("product", product);
+        boolean signedIn = auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName());
+        boolean ownProduct = signedIn && ((Number) product.get("author_id")).longValue() == commerce.userId(auth.getName());
+        model.addAttribute("ownProduct", ownProduct);
         model.addAttribute("ratingCount", product.get("rating_count") instanceof Number count ? count.intValue() : 0);
         model.addAttribute("ratingAverage", product.get("rating_average") instanceof Number average ? average.doubleValue() : 0.0);
         model.addAttribute("feedbackList", feedback.forProduct(((Number) product.get("id")).longValue()));
-        boolean signedIn = auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName());
         model.addAttribute("canReview", signedIn && feedback.canReview(((Number) product.get("id")).longValue(), auth.getName()));
         model.addAttribute("sepayConfigured", sePay.configured());
         return "product-detail";
@@ -136,6 +142,7 @@ public class StoreController {
     public String affiliate(Authentication auth, Model model) {
         model.addAttribute("products", catalog.products(null, null, "newest"));
         model.addAttribute("links", catalog.affiliateLinks(auth.getName()));
+        model.addAttribute("affiliateBaseUrl", publicBaseUrl.replaceAll("/+$", ""));
         return "affiliate";
     }
 
@@ -144,7 +151,7 @@ public class StoreController {
                                       RedirectAttributes flash) {
         try {
             String code = catalog.createAffiliateLink(auth.getName(), productId);
-            flash.addFlashAttribute("success", "Link của bạn: http://localhost:8080/a/" + code);
+            flash.addFlashAttribute("success", "Đã tạo link giới thiệu: " + publicBaseUrl.replaceAll("/+$", "") + "/a/" + code);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
         }
@@ -168,10 +175,12 @@ public class StoreController {
                 .path("/").httpOnly(true).sameSite("Lax").maxAge(Duration.ofDays(180)).build().toString());
         }
         try {
-            String slug = catalog.recordAffiliateClick(code, visitorId);
-            response.addHeader("Set-Cookie", ResponseCookie.from("ute-affiliate-ref", code)
-                .path("/").httpOnly(true).sameSite("Lax").maxAge(Duration.ofDays(7)).build().toString());
-            return "redirect:/products/" + slug;
+            var click = catalog.recordAffiliateClick(code, visitorId);
+            if (click.attributable()) {
+                response.addHeader("Set-Cookie", ResponseCookie.from("ute-affiliate-ref", code)
+                    .path("/").httpOnly(true).sameSite("Lax").maxAge(Duration.ofDays(7)).build().toString());
+            }
+            return "redirect:/products/" + click.productSlug();
         } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
             return "redirect:/explore";
@@ -283,11 +292,14 @@ public class StoreController {
     }
 
     @GetMapping("/author/products")
-    public String authorProducts(Authentication auth, Model model) {
+    public String authorProducts(Authentication auth, Model model,
+                                 @RequestParam(required = false) String submitted) {
         model.addAttribute("products", commerce.authorProducts(auth.getName()));
         model.addAttribute("categories", commerce.authorCategories());
         model.addAttribute("promotionProducts", promotions.productOptionsForAuthor(auth.getName()));
         model.addAttribute("promotions", promotions.listForAuthor(auth.getName()));
+        if ("new".equals(submitted)) model.addAttribute("success", "Đã gửi sản phẩm và ZIP để admin duyệt.");
+        if ("updated".equals(submitted)) model.addAttribute("success", "Đã cập nhật sản phẩm và gửi lại chờ duyệt.");
         return "author-products";
     }
 
@@ -323,40 +335,50 @@ public class StoreController {
     }
 
     @PostMapping("/author/products")
-    public String submitProduct(Authentication auth,
+    public Object submitProduct(Authentication auth,
                                 @RequestParam String name,
                                 @RequestParam(required = false) String description,
                                 @RequestParam long priceVnd,
                                 @RequestParam long categoryId,
                                 @RequestParam(required = false) String demoUrl,
                                 @RequestParam(required = false) String previewImageUrls,
+                                @RequestParam(required = false) List<MultipartFile> previewImages,
                                 @RequestParam(required = false) MultipartFile introVideo,
                                 @RequestParam MultipartFile file,
+                                @RequestHeader(name = "X-Requested-With", required = false) String requestedWith,
                                 RedirectAttributes flash) {
         try {
-            commerce.submitProduct(auth.getName(), name, description, priceVnd, categoryId, demoUrl, previewImageUrls, file, introVideo);
+            commerce.submitProduct(auth.getName(), name, description, priceVnd, categoryId, demoUrl,
+                previewImageUrls, file, introVideo, previewImages);
+            if ("XMLHttpRequest".equals(requestedWith)) return ResponseEntity.ok(Map.of("redirect", "/author/products?submitted=new"));
             flash.addFlashAttribute("success", "Đã gửi sản phẩm và ZIP để admin duyệt.");
         } catch (IllegalArgumentException ex) {
+            if ("XMLHttpRequest".equals(requestedWith)) return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/author/products";
     }
 
     @PostMapping("/author/products/{productId}")
-    public String updateProduct(Authentication auth, @PathVariable long productId,
+    public Object updateProduct(Authentication auth, @PathVariable long productId,
                                 @RequestParam String name,
                                 @RequestParam(required = false) String description,
                                 @RequestParam long priceVnd,
                                 @RequestParam long categoryId,
                                 @RequestParam(required = false) String demoUrl,
                                 @RequestParam(required = false) String previewImageUrls,
+                                @RequestParam(required = false) List<MultipartFile> previewImages,
                                 @RequestParam(required = false) MultipartFile introVideo,
                                 @RequestParam(required = false) MultipartFile file,
+                                @RequestHeader(name = "X-Requested-With", required = false) String requestedWith,
                                 RedirectAttributes flash) {
         try {
-            commerce.updateAuthorProduct(auth.getName(), productId, name, description, priceVnd, categoryId, demoUrl, previewImageUrls, file, introVideo);
+            commerce.updateAuthorProduct(auth.getName(), productId, name, description, priceVnd, categoryId, demoUrl,
+                previewImageUrls, file, introVideo, previewImages);
+            if ("XMLHttpRequest".equals(requestedWith)) return ResponseEntity.ok(Map.of("redirect", "/author/products?submitted=updated"));
             flash.addFlashAttribute("success", "Đã cập nhật sản phẩm và gửi lại chờ duyệt.");
         } catch (IllegalArgumentException | IllegalStateException ex) {
+            if ("XMLHttpRequest".equals(requestedWith)) return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/author/products";
@@ -422,6 +444,16 @@ public class StoreController {
                 .anyMatch(a -> "ROLE_MANAGER".equals(a.getAuthority())));
             model.addAttribute("isShipper", signedIn && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_SHIPPER".equals(a.getAuthority())));
+        }
+
+        @ExceptionHandler(MaxUploadSizeExceededException.class)
+        public Object uploadTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request, RedirectAttributes flash) {
+            if ("XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(Map.of("error", "Dung lượng tải lên vượt giới hạn. Mỗi tệp tối đa 50 MB; hãy chọn ZIP và video nhỏ hơn rồi gửi lại."));
+            }
+            flash.addFlashAttribute("error", "Dung lượng tải lên vượt giới hạn. Mỗi tệp tối đa 50 MB; hãy chọn ZIP và video nhỏ hơn rồi gửi lại.");
+            flash.addFlashAttribute("openAuthorPanel", "new-product");
+            return "redirect:/author/products";
         }
     }
 

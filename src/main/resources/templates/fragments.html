@@ -50,6 +50,7 @@
         <a th:if="${!isAdmin and isAuthor}" th:href="@{/author/financial}">Biểu đồ tài chính</a>
         <a th:if="${!isAdmin and isAuthor}" th:href="@{/author/wallet}">Ví tác giả</a>
         <a th:if="${!isAdmin and isAffiliate}" th:href="@{/affiliate}">Affiliate</a>
+        <a th:if="${!isAdmin and isAffiliate}" th:href="@{/affiliate/wallet}">Ví tiếp thị</a>
         <a th:if="${isManager}" th:href="@{/manager}">Quản lý sàn</a>
         <a th:if="${isShipper}" th:href="@{/shipper/orders}">Đơn được giao</a>
         <form th:action="@{/logout}" method="post"><button class="text-button">Đăng xuất</button></form>

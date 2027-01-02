@@ -38,7 +38,8 @@ public class AdministrationService {
         String name = fullName == null ? "" : fullName.trim();
         String normalizedPhone = phone == null ? "" : phone.trim();
         if (name.isBlank() || name.length() > 255) throw new IllegalArgumentException("Họ tên là bắt buộc (tối đa 255 ký tự).");
-        if (normalizedPhone.length() > 50) throw new IllegalArgumentException("Số điện thoại tối đa 50 ký tự.");
+        if (!normalizedPhone.isEmpty() && !normalizedPhone.matches("0\\d{9}"))
+            throw new IllegalArgumentException("Số điện thoại phải bắt đầu bằng 0 và gồm đúng 10 chữ số.");
         if (!"vi".equals(locale) && !"en".equals(locale)) throw new IllegalArgumentException("Ngôn ngữ không hợp lệ.");
         jdbc.update("update users set full_name = ?, phone = ?, locale = ? where email = ?", name, normalizedPhone, locale, email);
     }

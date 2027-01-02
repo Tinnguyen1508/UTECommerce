@@ -11,7 +11,7 @@
 </head>
 <body>
   <div th:replace="~{fragments :: nav}"></div>
-  <main class="page">
+  <main class="page" th:attr="data-open-panel=${openAuthorPanel}">
     <div th:replace="~{fragments :: flash}"></div>
     <p class="eyebrow">AUTHOR STUDIO</p>
     <div class="review-meta">
@@ -33,16 +33,23 @@
           <button class="author-editor-close" type="button" data-close-author-panels aria-label="Đóng form">×</button>
         </header>
         <form th:action="@{/author/products}" method="post" enctype="multipart/form-data" class="author-editor-form">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
           <section class="author-editor-info">
             <h3>Thông tin sản phẩm</h3>
             <label>Tên sản phẩm<input name="name" maxlength="255" placeholder="Ví dụ: Website bán hàng React + Node.js" required></label>
             <label>Mô tả<textarea name="description" rows="4" maxlength="5000" placeholder="Tính năng chính, công nghệ sử dụng, cách cài đặt..."></textarea></label>
             <label>Danh mục<select name="categoryId" required><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></label>
             <label><span>Link demo <small>Tùy chọn</small></span><input name="demoUrl" type="url" placeholder="https://..."></label>
-            <label><span>URL ảnh preview công khai <small>1–5 ảnh, mỗi URL một dòng</small></span><textarea name="previewImageUrls" rows="3" maxlength="10000" placeholder="Dán từ 1 đến 5 URL, mỗi URL một dòng"></textarea></label>
+            <label><span>URL ảnh preview công khai <small>Tùy chọn · mỗi URL một dòng</small></span><textarea name="previewImageUrls" rows="3" maxlength="10000" placeholder="https://..."></textarea></label>
           </section>
           <aside class="author-editor-assets">
             <h3>Tệp và giá bán</h3>
+            <label class="author-video-label" for="new-product-images">Ảnh preview</label>
+            <label class="author-video-picker" for="new-product-images">
+              <span class="author-video-icon">▧</span><span id="new-product-images-name">Chưa chọn ảnh</span><b>Chọn ảnh</b>
+              <input id="new-product-images" class="author-file-input" type="file" name="previewImages" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple>
+            </label>
+            <small class="author-file-hint">JPG, PNG hoặc WebP · tối đa 5 ảnh · mỗi ảnh 5 MB</small>
             <label class="author-file-heading" for="new-product-zip"><span>File ZIP</span><small>Lưu riêng tư</small></label>
             <label class="author-upload-card" for="new-product-zip">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 15v5h16v-5"></path></svg>
@@ -56,6 +63,8 @@
               <input id="new-product-video" class="author-file-input" type="file" name="introVideo" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv">
             </label>
             <small class="author-file-hint">MP4, WebM hoặc OGV, tối đa 50 MB</small>
+            <p id="author-upload-size-error" class="text-danger small mb-0" role="alert" hidden></p>
+            <p class="author-form-response text-danger small mb-0" role="alert" hidden></p>
             <label class="author-price-label" for="new-product-price">Giá bán</label>
             <div class="author-price-box"><input id="new-product-price" name="priceVnd" type="number" min="0" step="1000" value="99000" required><span>VND</span></div>
             <button class="btn button author-submit" type="submit"><span aria-hidden="true">✓</span> Gửi Admin duyệt</button>
@@ -89,7 +98,7 @@
       </section>
     </div>
 
-    <section id="author-product-list" class="panel mt-4" hidden>
+    <section id="author-product-list" class="panel mt-4">
       <div class="review-meta">
         <div><h2>Sản phẩm đã gửi</h2><p class="muted mb-0">Sửa sản phẩm đang bán sẽ tạm ẩn sản phẩm cho đến khi Admin duyệt phiên bản mới.</p></div>
         <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -121,6 +130,8 @@
             <details th:if="${p.status != 'ARCHIVED'}">
               <summary class="btn button outline small-button">Chỉnh sửa và gửi duyệt</summary>
               <form th:action="@{/author/products/{id}(id=${p.id})}" method="post" enctype="multipart/form-data" class="author-editor-form author-edit-form mt-3">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <p class="author-form-response text-danger small mb-0" role="alert" hidden></p>
                 <p class="author-edit-notice">Sau khi lưu, sản phẩm sẽ chuyển sang chờ Admin duyệt. Sản phẩm đang bán sẽ tạm ẩn đến khi được duyệt.</p>
                 <section class="author-editor-info">
                   <h3>Thông tin sản phẩm</h3>
@@ -128,10 +139,11 @@
                   <label>Mô tả<textarea name="description" rows="4" maxlength="5000" th:text="${p.description}"></textarea></label>
                   <label>Danh mục<select name="categoryId" required><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == p.category_id}"></option></select></label>
                   <label>Link demo<input name="demoUrl" type="url" th:value="${p.demo_url}"></label>
-                  <label>URL ảnh preview công khai (1–5 URL, mỗi URL một dòng)<textarea name="previewImageUrls" rows="3" maxlength="10000" th:text="${p.preview_image_urls}"></textarea></label>
+                  <label>URL ảnh preview công khai (tùy chọn)<textarea name="previewImageUrls" rows="3" maxlength="10000" th:text="${p.preview_image_urls}"></textarea></label>
                 </section>
                 <aside class="author-editor-assets">
                   <h3>Tệp và giá bán</h3>
+                  <label>Thêm ảnh preview (JPG, PNG hoặc WebP; tối đa 5 ảnh, mỗi ảnh 5 MB)<input type="file" name="previewImages" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple></label>
                   <label>Video giới thiệu mới (để trống nếu giữ video hiện tại)<input type="file" name="introVideo" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv"></label>
                   <video th:if="${p.intro_video_url != null}" controls preload="metadata" style="width:min(100%,520px);border-radius:12px"><source th:src="${p.intro_video_url}">Trình duyệt không hỗ trợ phát video.</video>
                   <label>Thay ZIP (để trống nếu giữ phiên bản hiện tại)<input type="file" name="file" accept=".zip,application/zip"></label>

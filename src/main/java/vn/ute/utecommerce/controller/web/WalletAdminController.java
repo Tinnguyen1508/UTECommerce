@@ -28,7 +28,7 @@ public class WalletAdminController {
             wallet.settle(id, wallet.adminId(auth.getName()), paid, note);
             flash.addFlashAttribute("success", paid
                 ? "Đã đánh dấu lệnh rút đã chuyển khoản. Hãy chỉ xác nhận sau khi ngân hàng báo giao dịch thành công."
-                : "Đã từ chối lệnh rút và hoàn số dư khả dụng cho tác giả.");
+                : "Đã từ chối lệnh rút và hoàn số dư khả dụng cho người yêu cầu.");
         } catch (IllegalArgumentException ex) { flash.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/admin/withdrawals";
     }

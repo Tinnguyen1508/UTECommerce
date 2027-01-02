@@ -22,6 +22,7 @@ public class CommerceService {
     private final LicenseCryptoService licenseCrypto;
     private final PrivateFileStorageService fileStorage;
     private final ProductVideoStorageService videoStorage;
+    private final ProductImageStorageService imageStorage;
     private final PlatformPolicyService platformPolicy;
     private final NotificationService notificationService;
     private final SecurityAuditService audit;
@@ -29,6 +30,7 @@ public class CommerceService {
 
     public CommerceService(JdbcTemplate jdbc, LicenseCryptoService licenseCrypto,
                            PrivateFileStorageService fileStorage, ProductVideoStorageService videoStorage,
+                           ProductImageStorageService imageStorage,
                            PlatformPolicyService platformPolicy,
                            NotificationService notificationService,
                            SecurityAuditService audit) {
@@ -36,6 +38,7 @@ public class CommerceService {
         this.licenseCrypto = licenseCrypto;
         this.fileStorage = fileStorage;
         this.videoStorage = videoStorage;
+        this.imageStorage = imageStorage;
         this.platformPolicy = platformPolicy;
         this.notificationService = notificationService;
         this.audit = audit;
@@ -89,13 +92,15 @@ public class CommerceService {
 
     @Transactional
     public void addToCart(String email, long productId) {
-        Integer found = jdbc.queryForObject(
-            "select count(*) from products where id = ? and status = 'APPROVED'", Integer.class, productId);
-        if (found == null || found == 0) throw new IllegalArgumentException("Sản phẩm không còn được bán.");
+        Long buyerId = userId(email);
+        List<Long> owners = jdbc.query("select author_id from products where id = ? and status = 'APPROVED'",
+            (rs, row) -> rs.getLong("author_id"), productId);
+        if (owners.isEmpty()) throw new IllegalArgumentException("Sản phẩm không còn được bán.");
+        if (owners.getFirst().equals(buyerId)) throw new IllegalArgumentException("Bạn không thể mua sản phẩm do chính mình đăng bán.");
         jdbc.update("""
             insert into cart_items(user_id, product_id) values (?, ?)
             on conflict (user_id, product_id) do nothing
-            """, userId(email), productId);
+            """, buyerId, productId);
     }
 
     @Transactional
@@ -151,6 +156,12 @@ public class CommerceService {
             if (items.isEmpty()) throw new IllegalStateException("Các sản phẩm đã chọn không còn trong giỏ hàng.");
         }
         if (items.isEmpty()) throw new IllegalStateException("Giỏ hàng đang trống.");
+        for (Map<String, Object> item : items) {
+            Long ownerId = jdbc.queryForObject("select author_id from products where id = ?", Long.class,
+                ((Number) item.get("id")).longValue());
+            if (ownerId != null && ownerId == buyerId)
+                throw new IllegalArgumentException("Bạn không thể mua sản phẩm do chính mình đăng bán.");
+        }
         long total = items.stream().mapToLong(item -> ((Number) item.get("price_vnd")).longValue()).sum();
         String orderNo = "UTE-" + LocalDateTime.now().toString().replaceAll("[^0-9]", "").substring(0, 14)
             + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
@@ -387,6 +398,17 @@ public class CommerceService {
                 """, itemId, item.get("author_id"), item.get("affiliate_id"), authorShare,
                 affiliateShare, price - authorShare - affiliateShare);
             jdbc.update("""
+                insert into affiliate_wallet_ledger(affiliate_id, entry_type, amount_vnd, source_commission_id, description)
+                select c.affiliate_id, 'AFFILIATE_EARNING', c.affiliate_vnd, c.id, 'Hoa hồng affiliate từ đơn ' || o.order_no
+                from commissions c
+                join order_items oi on oi.id = c.order_item_id
+                join orders o on o.id = oi.order_id
+                where c.order_item_id = ? and c.affiliate_id is not null and c.affiliate_vnd > 0
+                  and exists (select 1 from payments pay where pay.order_id = o.id
+                              and pay.status = 'SUCCESS' and pay.provider in ('SEPAY', 'VNPAY'))
+                on conflict (source_commission_id) do nothing
+                """, itemId);
+            jdbc.update("""
                 insert into wallet_ledger(author_id, entry_type, amount_vnd, source_commission_id, description)
                 select c.author_id, 'SALE_EARNING', c.author_vnd, c.id, 'Thu nhập từ đơn ' || o.order_no
                 from commissions c
@@ -522,7 +544,7 @@ public class CommerceService {
     public List<Map<String, Object>> authorSales(String email) {
         return jdbc.queryForList("""
             select o.order_no, o.status, o.created_at, o.paid_at, oi.name_snapshot,
-                   oi.unit_price_vnd, u.full_name as buyer_name, u.email as buyer_email
+                   oi.price_vnd as unit_price_vnd, u.full_name as buyer_name, u.email as buyer_email
             from orders o
             join order_items oi on oi.order_id = o.id
             join products p on p.id = oi.product_id
@@ -553,11 +575,18 @@ public class CommerceService {
     public void submitProduct(String email, String name, String description, long price,
                               long categoryId, String demoUrl, String previewImageUrls,
                               MultipartFile upload, MultipartFile introVideo) {
+        submitProduct(email, name, description, price, categoryId, demoUrl, previewImageUrls, upload, introVideo, List.of());
+    }
+
+    @Transactional
+    public void submitProduct(String email, String name, String description, long price,
+                              long categoryId, String demoUrl, String previewImageUrls,
+                              MultipartFile upload, MultipartFile introVideo, List<MultipartFile> previewImages) {
         if (name == null || name.isBlank() || name.length() > 255) throw new IllegalArgumentException("Tên sản phẩm không hợp lệ.");
         if (price < 0) throw new IllegalArgumentException("Giá phải từ 0 đồng trở lên.");
         if (description != null && description.length() > 5000) throw new IllegalArgumentException("Mô tả quá dài.");
         if (demoUrl != null && !demoUrl.isBlank() && !demoUrl.matches("https?://.{1,2000}")) throw new IllegalArgumentException("Link demo phải bắt đầu bằng http:// hoặc https://.");
-        List<String> imageUrls = parseImageUrls(previewImageUrls, false);
+        List<String> imageUrls = combinePreviewImages(parseImageUrls(previewImageUrls, false), imageStorage.store(previewImages));
         String introVideoUrl = videoStorage.store(introVideo);
         PrivateFileStorageService.StoredFile stored;
         try { stored = fileStorage.storeZip(upload); }
@@ -581,6 +610,14 @@ public class CommerceService {
     public void updateAuthorProduct(String email, long productId, String name, String description,
                                     long price, long categoryId, String demoUrl, String previewImageUrls,
                                     MultipartFile upload, MultipartFile introVideo) {
+        updateAuthorProduct(email, productId, name, description, price, categoryId, demoUrl,
+            previewImageUrls, upload, introVideo, List.of());
+    }
+
+    @Transactional
+    public void updateAuthorProduct(String email, long productId, String name, String description,
+                                    long price, long categoryId, String demoUrl, String previewImageUrls,
+                                    MultipartFile upload, MultipartFile introVideo, List<MultipartFile> previewImages) {
         if (name == null || name.isBlank() || name.length() > 255) throw new IllegalArgumentException("Tên sản phẩm không hợp lệ.");
         if (price < 0 || description != null && description.length() > 5000) throw new IllegalArgumentException("Giá hoặc mô tả không hợp lệ.");
         if (demoUrl != null && !demoUrl.isBlank() && !demoUrl.matches("https?://.{1,2000}")) throw new IllegalArgumentException("Link demo phải bắt đầu bằng http:// hoặc https://.");
@@ -597,7 +634,15 @@ public class CommerceService {
             where id = ? and author_id = ?
             """, name.trim(), description, price, categoryId,
             demoUrl == null || demoUrl.isBlank() ? null : demoUrl.trim(), introVideoUrl, productId, authorId);
-        if (previewImageUrls != null && !previewImageUrls.isBlank()) savePreviewImages(productId, parseImageUrls(previewImageUrls, true));
+        List<String> uploadedImages = imageStorage.store(previewImages);
+        if ((previewImageUrls != null && !previewImageUrls.isBlank()) || !uploadedImages.isEmpty()) {
+            List<String> submittedImages = parseImageUrls(previewImageUrls, false);
+            if (submittedImages.isEmpty() && !uploadedImages.isEmpty()) {
+                submittedImages = jdbc.query("select url from product_images where product_id = ? order by position",
+                    (rs, row) -> rs.getString("url"), productId);
+            }
+            savePreviewImages(productId, combinePreviewImages(submittedImages, uploadedImages));
+        }
         if (upload != null && !upload.isEmpty()) {
             PrivateFileStorageService.StoredFile stored;
             try { stored = fileStorage.storeZip(upload); }
@@ -629,6 +674,12 @@ public class CommerceService {
         for (String url : urls) if (url.length() > 2000 || !url.matches("https?://[^\\s]+"))
             throw new IllegalArgumentException("Mỗi ảnh cần có URL http:// hoặc https:// hợp lệ.");
         return urls;
+    }
+
+    private List<String> combinePreviewImages(List<String> urls, List<String> uploadedImages) {
+        List<String> combined = java.util.stream.Stream.concat(urls.stream(), uploadedImages.stream()).distinct().toList();
+        if (combined.size() > 5) throw new IllegalArgumentException("Tổng số ảnh preview không được vượt quá 5.");
+        return combined;
     }
 
     private void savePreviewImages(long productId, List<String> urls) {

@@ -1,4 +1,5 @@
 (() => {
+  const walletBase = document.querySelector('main.page')?.dataset.walletBase || '/author/wallet';
   const field = document.querySelector('#bank-search');
   const name = field.form.elements.bankBin;
   const options = document.querySelector('#bank-options');
@@ -61,7 +62,7 @@
         const body = new URLSearchParams({bankBin:name.value, accountNumber:account.value});
         const csrf = field.form.querySelector('[name="_csrf"]');
         if (csrf) body.set(csrf.name, csrf.value);
-        const reply = await fetch('/author/wallet/lookup', {method:'POST',body});
+        const reply = await fetch(`${walletBase}/lookup`, {method:'POST',body});
         const data = await reply.json();
         if (current !== revision) return;
         if (!reply.ok || !data.holder) throw Error(data.error || 'Chưa xác minh được tài khoản.');
@@ -76,7 +77,7 @@
     }, 850);
   }
   account.oninput = consent.onchange = retry.onclick = changed;
-  fetch('/author/wallet/banks').then(r => r.json()).then(data => {
+  fetch(`${walletBase}/banks`).then(r => r.json()).then(data => {
     if (!Array.isArray(data) || !data.length) throw Error();
     banks = data;
     if (document.activeElement === field) render();

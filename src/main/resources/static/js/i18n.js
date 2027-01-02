@@ -276,12 +276,109 @@
     '123456': '123456', 'Tài khoản': 'Account', 'Chuyển ngôn ngữ': 'Switch language'
   });
 
+  Object.assign(dictionary, {
+    'Kết thúc': 'End', 'Người mua': 'Buyer', 'Biểu đồ tài chính': 'Financial dashboard',
+    'Doanh số gộp': 'Gross sales', 'Doanh thu sàn sau chia': 'Platform revenue after payouts',
+    'Kích hoạt License': 'License activations', 'Mức giảm (%)': 'Discount (%)',
+    'Quản lý sàn': 'Marketplace management', 'Thông tin sản phẩm': 'Product information',
+    'Tác giả': 'Creator', 'Tên chương trình': 'Campaign name', 'Tệp và giá bán': 'Files and pricing',
+    'Ví tiếp thị': 'Affiliate wallet', 'Đơn hàng sản phẩm số': 'Digital product orders',
+    'Đơn được giao': 'Assigned orders', '30 ngày gần nhất': 'Last 30 days', 'Bán chạy': 'Best sellers',
+    'Bạn chưa gửi sản phẩm nào. Chọn “Thêm sản phẩm” để bắt đầu.': 'You have not submitted any products yet. Choose “Add product” to get started.',
+    'Bạn chưa xem sản phẩm nào.': 'You have not viewed any products yet.',
+    'Bạn không thể mua sản phẩm do chính mình đăng bán.': 'You cannot buy a product that you are selling.',
+    'Chưa chọn video': 'No video selected', 'Chưa có đơn hàng cho sản phẩm của bạn.': 'There are no orders for your products yet.',
+    'Chưa có đơn được phân công.': 'There are no assigned orders yet.',
+    'Chưa trừ phí thanh toán và vận hành': 'Payment and operating costs not deducted',
+    'Chương trình giảm giá sản phẩm': 'Product discount campaign', 'Chỉ tài khoản đã thanh toán sản phẩm này mới được đánh giá. Mỗi tài khoản đánh giá một lần.': 'Only customers who paid for this product can review it. Each account can review once.',
+    'Chỉnh sửa và gửi duyệt': 'Edit and submit for review', 'Chọn Shipper': 'Select a shipper',
+    'Chọn tệp': 'Choose file', 'Cấp vai trò': 'Grant role', 'Doanh số / đơn': 'Sales per order',
+    'Doanh số theo ngày': 'Daily sales', 'Doanh số và thu nhập tác giả từ các đơn đã thanh toán.': 'Your sales and creator earnings from paid orders.',
+    'DỮ LIỆU THEO BỘ LỌC': 'DATA FOR SELECTED FILTERS', 'Dữ liệu': 'Data', 'Giao việc': 'Assign task',
+    'Giá bán': 'Price', 'Giá bán (VND)': 'Price (VND)', 'Giá trị sản phẩm của bạn trong đơn đã thanh toán.': 'Value of your products in paid orders.',
+    'Giá trị sản phẩm đã bán': 'Value of products sold', 'Giám sát an toàn': 'Safety monitoring', 'Gộp theo': 'Group by',
+    'Gỡ khỏi sàn': 'Remove from marketplace', 'Gửi Admin duyệt': 'Submit for admin review',
+    'Gửi đánh giá': 'Submit review', 'Hoa hồng Affiliate': 'Affiliate commission', 'Hoa hồng tác giả': 'Creator commission',
+    'Khuyến mãi sản phẩm': 'Product promotion', 'Khuyến mãi đang hiệu lực sẽ tự áp dụng ở trang sản phẩm, giỏ hàng và thanh toán.': 'Active promotions apply automatically on product pages, in the cart, and at checkout.',
+    'Khám phá sản phẩm bán chạy': 'Explore best-selling products', 'Không có sản phẩm ở trạng thái này.': 'No products in this status.',
+    'Không có đơn cần xử lý.': 'There are no orders to process.', 'Kéo thả file ZIP vào đây': 'Drag and drop a ZIP file here',
+    'KẾT QUẢ GIAO DỊCH': 'TRANSACTION RESULT', 'Link hình ảnh/video (tùy chọn)': 'Image/video link (optional)',
+    'Lưu riêng tư': 'Stored privately', 'Lưu tỷ lệ': 'Save rates', 'Lưu và gửi Admin duyệt': 'Save and submit for admin review',
+    'Lượt tải': 'Downloads', 'Lượt tải & kích hoạt License': 'Downloads and license activations',
+    'MP4, WebM hoặc OGV, tối đa 50 MB': 'MP4, WebM, or OGV, up to 50 MB', 'Mở hình ảnh/video đính kèm': 'Open attached image/video',
+    'Nguồn traffic': 'Traffic sources', 'Nhận License & Tải file ZIP': 'Get a license and download the ZIP',
+    'Nhận xét (tối thiểu 50 ký tự)': 'Review (at least 50 characters)', 'Phân bố hoạt động theo thời gian.': 'Activity over time.',
+    'Phân chia từ các đơn đã thanh toán, theo kỳ đã chọn.': 'Payouts from paid orders, grouped by the selected period.',
+    'Phân công': 'Assignment', 'Phân công xử lý giao file số': 'Assign digital delivery processing',
+    'Phần affiliate (%)': 'Affiliate share (%)', 'Phần người bán (%)': 'Creator share (%)', 'Phần sàn còn lại:': 'Platform remainder:',
+    'Phần sàn là số còn lại sau khi chia cho tác giả và Affiliate; chưa trừ phí cổng thanh toán, hoàn tiền hoặc chi phí vận hành.': 'The platform share is what remains after creator and affiliate payouts. Payment fees, refunds, and operating costs are not deducted.',
+    'Phần thu nhập được ghi nhận sau khi chia hoa hồng.': 'Earnings recorded after commissions are distributed.',
+    'Phễu hành vi toàn sàn': 'Marketplace behavior funnel', 'Quản lý người dùng': 'Manage users',
+    'Quản lý sàn tài sản số': 'Digital marketplace management', 'Theo dõi người bán, danh mục, tỷ lệ chia doanh thu và tiến độ cấp file/license.': 'Track creators, categories, revenue shares, and file/license delivery progress.',
+    'Quản lý sản phẩm đang bán và theo dõi trạng thái duyệt của sản phẩm đã gửi.': 'Manage listed products and track review status for submitted products.',
+    'Sau khi lưu, sản phẩm sẽ chuyển sang chờ Admin duyệt. Sản phẩm đang bán sẽ tạm ẩn đến khi được duyệt.': 'After saving, the product will await admin review. A listed product will be temporarily hidden until approved.',
+    'Sản phẩm chờ duyệt': 'Products awaiting review', 'Sản phẩm mới chỉ xuất hiện trên sàn sau khi Admin duyệt.': 'New products appear in the marketplace after admin approval.',
+    'Sản phẩm đã xem': 'Recently viewed products', 'Sản phẩm đóng góp nhiều nhất': 'Top contributing products',
+    'Sửa sản phẩm đang bán sẽ tạm ẩn sản phẩm cho đến khi Admin duyệt phiên bản mới.': 'Editing a listed product hides it temporarily until the updated version is approved.',
+    'Theo dõi các giao dịch có sản phẩm của bạn. Sau khi thanh toán, hệ thống tự cấp license và quyền tải xuống.': 'Track transactions containing your products. Licenses and download access are issued after payment.',
+    'Thu nhập / doanh số gộp': 'Earnings / gross sales', 'Thu nhập cao nhất': 'Highest earnings',
+    'Thu nhập chỉ ghi nhận sau khi đơn thanh toán thành công. Yêu cầu rút sẽ được giữ khỏi số dư khả dụng trong lúc Admin xử lý.': 'Earnings are recorded only after successful payment. Withdrawal requests are reserved from your available balance while the admin reviews them.',
+    'Thu nhập tác giả': 'Creator earnings', 'Thu nhập tác giả theo ngày': 'Daily creator earnings', 'Trong khoảng đã chọn': 'For the selected period',
+    'Trung bình mỗi đơn': 'Average per order', 'Trước': 'Previous', 'Tuần': 'Week', 'Tháng': 'Month',
+    'Tìm tài khoản hoặc sản phẩm': 'Search accounts or products', 'Tùy chọn': 'Optional', 'Tạo chương trình': 'Create campaign',
+    'Tạo chương trình giảm giá cho sản phẩm của bạn': 'Create a discount campaign for your products', 'Tạo khuyến mãi': 'Create promotion',
+    'Tổng lượt tải': 'Total downloads', 'Tổng quan doanh thu, phân chia hoa hồng và hiệu quả tài nguyên miễn phí.': 'Overview of revenue, commission payouts, and free resource performance.',
+    'Tỷ lệ chia doanh thu': 'Revenue share', 'Tỷ lệ chia tác giả': 'Creator share rate', 'Tỷ lệ chuyển đổi Free → Paid': 'Free-to-paid conversion rate',
+    'Tỷ lệ tính trên email nhận tài nguyên miễn phí duy nhất trong khoảng đã chọn.': 'Rate based on unique emails that received free resources during the selected period.',
+    'URL ảnh preview công khai': 'Public preview image URLs', 'Xem trên sàn': 'View in marketplace',
+    'Xác nhận license đã cấp và file tải sẵn sàng cho người mua.': 'Confirm the license is issued and the download is ready for the buyer.',
+    'Xác nhận sẵn sàng': 'Confirm ready', 'Xóa khỏi gian hàng': 'Remove from store', 'Xếp theo thu nhập tác giả trong kỳ.': 'Ranked by creator earnings for the selected period.',
+    'hoa hồng đã ghi nhận': 'commission earned', 'hoặc bấm để chọn tệp từ máy': 'or click to choose a file from your device',
+    'Áp dụng cho đơn thanh toán thành công từ thời điểm cập nhật.': 'Applies to successfully paid orders from the time of update.',
+    'Áp dụng trực tiếp vào giá hiển thị và giá tạo đơn trong thời gian hiệu lực.': 'Applied to displayed prices and order totals while active.',
+    'Điểm đánh giá': 'Rating', 'Đánh giá cao': 'Top rated', 'Đánh giá của người mua': 'Customer reviews', 'Đã xem': 'Recently viewed',
+    'Đóng ✕': 'Close ✕', 'Đăng nhập để đánh giá': 'Log in to review', 'Đăng sản phẩm số của bạn lên sàn': 'List your digital product on the marketplace',
+    'ĐƠN HÀNG': 'ORDER', 'Đơn': 'Orders', 'Đơn có sản phẩm của bạn': 'Orders containing your products',
+    'Đơn đã thanh toán': 'Paid orders', 'Đơn trả phí trong 30 ngày sau khi nhận tài nguyên miễn phí.': 'Paid orders within 30 days after receiving a free resource.',
+    'Đơn được phân công': 'Assigned orders', 'Dành cho nhà sáng tạo': 'FOR CREATORS', 'Được cộng đồng lựa chọn': 'COMMUNITY PICKS',
+    '＋ Khuyến mãi sản phẩm': '＋ Product promotions', '＋ Thêm sản phẩm': '＋ Add product', 'Khi hết hạn, đơn sẽ bị hủy và không thể tải sản phẩm.': 'When time expires, the order is canceled and the product cannot be downloaded.',
+    '© UTECommerce · Marketplace tài nguyên số': '© UTECommerce · Digital resource marketplace',
+    'Bắt đầu': 'Start', '. Khi hết hạn, đơn sẽ bị hủy và không thể tải sản phẩm.': '. When time expires, the order is canceled and the product cannot be downloaded.',
+    '12 tài nguyên được mua nhiều nhất, cập nhật theo đơn thanh toán thành công.': 'The 12 most purchased resources, updated from successful payments.',
+    '1–5 ảnh, mỗi URL một dòng': '1–5 images, one URL per line', 'Biểu đồ tài chính · UTECommerce': 'Financial dashboard · UTECommerce',
+    'CHÀO MỪNG TRỞ LẠI': 'WELCOME BACK', 'Doanh thu ròng vs hoa hồng tác giả & Affiliate': 'Net revenue vs creator and affiliate commissions',
+    'DÀNH CHO NHÀ SÁNG TẠO': 'FOR CREATORS', 'Lượt tải & kích hoạt License': 'Downloads and license activations',
+    'Mở ví · UTECommerce': 'Open wallet · UTECommerce', 'Nhận License & Tải file ZIP': 'Get a license and download the ZIP',
+    'Phần chia theo chính sách': 'Share based on policy', 'Quản lý sàn · UTECommerce': 'Marketplace management · UTECommerce',
+    'Sản phẩm bán chạy': 'Best-selling products', 'Sản phẩm của tôi · UTECommerce': 'My products · UTECommerce',
+    'Sản phẩm dẫn đầu trong kỳ': 'Top product for this period', 'Sản phẩm đã xem · UTECommerce': 'Recently viewed · UTECommerce',
+    'Thời gian': 'Time', 'Tài chính': 'Finance', 'Tạo & Sở hữu Sản phẩm Số': 'Create and own digital products',
+    'Ví thu nhập · UTECommerce': 'Earnings wallet · UTECommerce', 'XÁC NHẬN ĐƠN HÀNG': 'ORDER CONFIRMATION',
+    'XÁC THỰC TÀI KHOẢN': 'ACCOUNT VERIFICATION', 'Đơn hàng · UTECommerce': 'Orders · UTECommerce',
+    'Đơn đã trả tiền được tạo license tự động. Shipper ở đồ án này xác nhận quyền tải/license đã sẵn sàng, không quản lý giao hàng vật lý.': 'Paid orders receive a license automatically. In this project, the shipper confirms download/license readiness and does not handle physical delivery.',
+    'Đơn được phân công · UTECommerce': 'Assigned orders · UTECommerce', 'ĐƯỢC CỘNG ĐỒNG LỰA CHỌN': 'COMMUNITY PICKS',
+    'Được yêu thích': 'Most liked'
+  });
+
   const initialLanguage = button?.dataset.userLanguage === 'en' ? 'en' : 'vi';
   let language = localStorage.getItem(storageKey) || initialLanguage;
   if (language !== 'en') language = 'vi';
 
-  function translate() {
+  const phraseKeys = Object.keys(dictionary).filter((key) => key.length >= 5).sort((a, b) => b.length - a.length);
+
+  function translateText(value) {
+    const clean = value.trim();
+    if (dictionary[clean]) return value.replace(clean, dictionary[clean]);
+    let translated = value;
+    for (const key of phraseKeys) {
+      if (translated.includes(key)) translated = translated.split(key).join(dictionary[key]);
+    }
+    return translated;
+  }
+
+  function translate(root = document.body) {
     document.documentElement.lang = language;
+    if (language === 'en') document.title = translateText(document.title);
     if (button) {
       button.classList.toggle('is-en', language === 'en');
       button.setAttribute('aria-pressed', language === 'en' ? 'true' : 'false');
@@ -290,7 +387,7 @@
     }
     if (language !== 'en') return;
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         return node.parentElement?.closest('script,style,noscript,textarea')
           ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
@@ -300,15 +397,24 @@
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (const node of nodes) {
       const raw = node.nodeValue;
-      const clean = raw.trim();
-      if (dictionary[clean]) node.nodeValue = raw.replace(clean, dictionary[clean]);
+      const translated = translateText(raw);
+      if (translated !== raw) node.nodeValue = translated;
     }
 
-    document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((el) => {
-      for (const attr of ['placeholder', 'aria-label', 'title']) {
+    const elements = root.querySelectorAll ? [...root.querySelectorAll('[placeholder],[aria-label],[title],[alt]')] : [];
+    if (root.matches?.('[placeholder],[aria-label],[title],[alt]')) elements.unshift(root);
+    for (const el of elements) {
+      for (const attr of ['placeholder', 'aria-label', 'title', 'alt']) {
         const value = el.getAttribute(attr);
-        if (value && dictionary[value]) el.setAttribute(attr, dictionary[value]);
+        if (value) {
+          const translated = translateText(value);
+          if (translated !== value) el.setAttribute(attr, translated);
+        }
       }
+    }
+    root.querySelectorAll?.('input[type="button"],input[type="submit"],input[type="reset"]').forEach((el) => {
+      const translated = translateText(el.value);
+      if (translated !== el.value) el.value = translated;
     });
   }
 
@@ -317,4 +423,10 @@
     location.reload();
   });
   translate();
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'characterData') translate(record.target.parentElement || document.body);
+      else for (const node of record.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) translate(node);
+    }
+  }).observe(document.body, {childList: true, subtree: true, characterData: true});
 })();

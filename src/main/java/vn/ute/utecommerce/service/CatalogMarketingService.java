@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CatalogMarketingService {
+    public record AffiliateClick(String productSlug, boolean attributable) {}
     private final JdbcTemplate jdbc;
     private final SecureRandom random = new SecureRandom();
 
@@ -38,7 +39,7 @@ public class CatalogMarketingService {
 
     private List<Map<String, Object>> queryProducts(String query, String category, String order, int page, int pageSize) {
         StringBuilder sql = new StringBuilder("""
-            select p.id, p.name, p.slug, p.description,
+            select p.id, p.author_id, p.name, p.slug, p.description,
                    coalesce((select round(p.price_vnd * (100 - pp.discount_percent) / 100.0)::bigint
                              from product_promotions pp where pp.product_id = p.id and pp.active = true
                                and pp.starts_at <= now() and pp.ends_at > now()
@@ -172,7 +173,7 @@ public class CatalogMarketingService {
         return code;
     }
 
-    public String recordAffiliateClick(String code, String visitorId) {
+    public AffiliateClick recordAffiliateClick(String code, String visitorId) {
         List<Map<String, Object>> links = jdbc.queryForList("""
             select al.id, al.product_id, p.slug
             from affiliate_links al join products p on p.id = al.product_id
@@ -189,15 +190,26 @@ public class CatalogMarketingService {
         jdbc.update("""
             insert into affiliate_clicks(link_id, visitor_hash, suspected) values (?, ?, ?)
             """, link.get("id"), visitorHash, suspected);
-        return (String) link.get("slug");
+        return new AffiliateClick((String) link.get("slug"), !suspected);
     }
 
     public List<Map<String, Object>> affiliateLinks(String email) {
         return jdbc.queryForList("""
             select al.id, al.code, al.active, al.created_at, p.id as product_id, p.name,
-                   (select count(*) from affiliate_clicks ac where ac.link_id = al.id) as clicks,
-                   coalesce((select sum(c.affiliate_vnd) from commissions c where c.affiliate_id = al.affiliate_id
-                     and c.order_item_id in (select oi.id from order_items oi where oi.affiliate_link_id = al.id)), 0) as earned
+                   (select count(*) from affiliate_clicks ac where ac.link_id = al.id
+                     and ac.data_origin = 'LIVE' and ac.suspected = false) as clicks,
+                   (select count(*) from affiliate_clicks ac where ac.link_id = al.id
+                     and ac.data_origin = 'LIVE' and ac.suspected = true) as suspected_clicks,
+                   (select count(distinct o.id) from order_items oi join orders o on o.id = oi.order_id
+                     where oi.affiliate_link_id = al.id and o.status = 'PAID' and o.data_origin = 'LIVE'
+                       and exists (select 1 from payments pay where pay.order_id = o.id
+                                   and pay.status = 'SUCCESS' and pay.provider in ('SEPAY', 'VNPAY'))) as conversions,
+                   coalesce((select sum(c.affiliate_vnd) from commissions c
+                     join order_items oi on oi.id = c.order_item_id join orders o on o.id = oi.order_id
+                     where c.affiliate_id = al.affiliate_id and oi.affiliate_link_id = al.id
+                       and o.status = 'PAID' and o.data_origin = 'LIVE'
+                       and exists (select 1 from payments pay where pay.order_id = o.id
+                                   and pay.status = 'SUCCESS' and pay.provider in ('SEPAY', 'VNPAY'))), 0) as earned
             from affiliate_links al join users u on u.id = al.affiliate_id
             join products p on p.id = al.product_id
             where u.email = ? order by al.created_at desc

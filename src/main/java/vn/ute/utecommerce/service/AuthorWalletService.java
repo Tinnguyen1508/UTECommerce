@@ -33,7 +33,23 @@ public class AuthorWalletService {
         Long authorId = userId(email);
         long balance = balance(authorId);
         long earned = jdbc.queryForObject("select coalesce(sum(amount_vnd),0) from wallet_ledger where author_id = ? and entry_type = 'SALE_EARNING'", Long.class, authorId);
-        long pending = jdbc.queryForObject("select coalesce(sum(amount_vnd),0) from withdrawal_requests where author_id = ? and status = 'PENDING'", Long.class, authorId);
+        long pending = jdbc.queryForObject("""
+            select coalesce(sum(w.amount_vnd),0) from withdrawal_requests w
+            where w.author_id = ? and w.status = 'PENDING'
+              and not exists (select 1 from affiliate_wallet_ledger aw where aw.withdrawal_id = w.id)
+            """, Long.class, authorId);
+        return Map.of("balance", balance, "earned", earned, "pending", pending);
+    }
+
+    public Map<String, Object> affiliateWallet(String email) {
+        Long affiliateId = userId(email);
+        long balance = affiliateBalance(affiliateId);
+        long earned = jdbc.queryForObject("select coalesce(sum(amount_vnd),0) from affiliate_wallet_ledger where affiliate_id = ? and entry_type = 'AFFILIATE_EARNING'", Long.class, affiliateId);
+        long pending = jdbc.queryForObject("""
+            select coalesce(sum(w.amount_vnd),0) from withdrawal_requests w
+            where w.author_id = ? and w.status = 'PENDING'
+              and exists (select 1 from affiliate_wallet_ledger aw where aw.withdrawal_id = w.id)
+            """, Long.class, affiliateId);
         return Map.of("balance", balance, "earned", earned, "pending", pending);
     }
 
@@ -46,11 +62,31 @@ public class AuthorWalletService {
             """, email);
     }
 
+    public List<Map<String, Object>> affiliateHistory(String email) {
+        return jdbc.queryForList("""
+            select entry_type, amount_vnd, description,
+                   to_char(created_at at time zone 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI') as created_display
+            from affiliate_wallet_ledger where affiliate_id = (select id from users where email = ?)
+            order by created_at desc, id desc limit 100
+            """, email);
+    }
+
     public List<Map<String, Object>> withdrawals(String email) {
         return jdbc.queryForList("""
             select id, amount_vnd, bank_name, account_holder, status, admin_note,
                    to_char(created_at at time zone 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI') as created_display
-            from withdrawal_requests where author_id = (select id from users where email = ?)
+            from withdrawal_requests w where w.author_id = (select id from users where email = ?)
+              and not exists (select 1 from affiliate_wallet_ledger aw where aw.withdrawal_id = w.id)
+            order by w.created_at desc limit 50
+            """, email);
+    }
+
+    public List<Map<String, Object>> affiliateWithdrawals(String email) {
+        return jdbc.queryForList("""
+            select w.id, w.amount_vnd, w.bank_name, w.account_holder, w.status, w.admin_note,
+                   to_char(w.created_at at time zone 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI') as created_display
+            from withdrawal_requests w where w.author_id = (select id from users where email = ?)
+              and exists (select 1 from affiliate_wallet_ledger aw where aw.withdrawal_id = w.id)
             order by created_at desc limit 50
             """, email);
     }
@@ -78,9 +114,34 @@ public class AuthorWalletService {
         return requestId;
     }
 
+    @Transactional
+    public long requestAffiliateWithdrawal(String email, long amount, String bankName, String accountHolder, String accountNumber) {
+        if (amount <= 0) throw new IllegalArgumentException("Số tiền rút phải lớn hơn 0.");
+        String bank = clean(bankName, 120, "Tên ngân hàng");
+        String holder = clean(accountHolder, 150, "Tên chủ tài khoản");
+        String account = accountNumber == null ? "" : accountNumber.replaceAll("\\s+", "");
+        if (!account.matches("[A-Za-z0-9-]{6,34}")) throw new IllegalArgumentException("Số tài khoản ngân hàng không hợp lệ.");
+        Long affiliateId = userId(email);
+        jdbc.queryForObject("select id from users where id = ? for update", Long.class, affiliateId);
+        long available = affiliateBalance(affiliateId);
+        if (amount > available) throw new IllegalArgumentException("Số dư khả dụng không đủ cho yêu cầu rút này.");
+        String encrypted = crypto.encrypt(account);
+        Long requestId = jdbc.queryForObject("""
+            insert into withdrawal_requests(author_id, amount_vnd, bank_name, account_holder, account_number_encrypted)
+            values (?, ?, ?, ?, ?) returning id
+            """, Long.class, affiliateId, amount, bank, holder, encrypted);
+        jdbc.update("""
+            insert into affiliate_wallet_ledger(affiliate_id, entry_type, amount_vnd, withdrawal_id, description)
+            values (?, 'WITHDRAWAL_RESERVED', ?, ?, ?)
+            """, affiliateId, -amount, requestId, "Giữ số dư affiliate cho lệnh rút #" + requestId);
+        return requestId;
+    }
+
     public List<Map<String, Object>> pendingWithdrawals() {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             select w.id, w.author_id, u.full_name as author_name, u.email as author_email,
+                   case when exists (select 1 from affiliate_wallet_ledger aw where aw.withdrawal_id = w.id)
+                        then 'AFFILIATE' else 'AUTHOR' end as wallet_type,
                    w.amount_vnd, w.bank_name, w.account_holder, w.account_number_encrypted,
                    to_char(w.created_at at time zone 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI') as created_display
             from withdrawal_requests w join users u on u.id = w.author_id
@@ -106,9 +167,20 @@ public class AuthorWalletService {
             jdbc.update("update withdrawal_requests set status='PAID', admin_id=?, admin_note=?, settled_at=now() where id=? and status='PENDING'", adminId, safeNote, requestId);
         } else {
             jdbc.update("update withdrawal_requests set status='REJECTED', admin_id=?, admin_note=?, settled_at=now() where id=? and status='PENDING'", adminId, safeNote, requestId);
-            jdbc.update("insert into wallet_ledger(author_id, entry_type, amount_vnd, withdrawal_id, description) values (?, 'WITHDRAWAL_RELEASED', ?, ?, ?)",
-                authorId, amount, requestId, "Hoàn số dư từ lệnh rút bị từ chối #" + requestId);
+            Integer affiliateWithdrawal = jdbc.queryForObject(
+                "select count(*) from affiliate_wallet_ledger where withdrawal_id = ? and entry_type = 'WITHDRAWAL_RESERVED'", Integer.class, requestId);
+            if (affiliateWithdrawal != null && affiliateWithdrawal > 0) {
+                jdbc.update("insert into affiliate_wallet_ledger(affiliate_id, entry_type, amount_vnd, withdrawal_id, description) values (?, 'WITHDRAWAL_RELEASED', ?, ?, ?)",
+                    authorId, amount, requestId, "Hoàn số dư affiliate từ lệnh rút bị từ chối #" + requestId);
+            } else {
+                jdbc.update("insert into wallet_ledger(author_id, entry_type, amount_vnd, withdrawal_id, description) values (?, 'WITHDRAWAL_RELEASED', ?, ?, ?)",
+                    authorId, amount, requestId, "Hoàn số dư từ lệnh rút bị từ chối #" + requestId);
+            }
         }
+    }
+
+    private long affiliateBalance(long affiliateId) {
+        return jdbc.queryForObject("select coalesce(sum(amount_vnd),0) from affiliate_wallet_ledger where affiliate_id = ?", Long.class, affiliateId);
     }
 
     private long balance(long authorId) {

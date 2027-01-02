@@ -4,6 +4,7 @@ import vn.ute.utecommerce.service.VietQrDirectory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ResponseBody;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -27,14 +28,14 @@ public class AuthorWalletController {
         this.directory = directory;
     }
 
-    @GetMapping("/author/wallet/banks")
+    @GetMapping({"/author/wallet/banks", "/affiliate/wallet/banks"})
     @ResponseBody
     public ResponseEntity<?> banks(HttpSession session) {
         if (!unlocked(session)) return ResponseEntity.status(403).build();
         return ResponseEntity.ok(directory.banks());
     }
 
-    @PostMapping("/author/wallet/lookup")
+    @PostMapping({"/author/wallet/lookup", "/affiliate/wallet/lookup"})
     @ResponseBody
     public ResponseEntity<?> lookup(HttpSession session, @RequestParam String bankBin, @RequestParam String accountNumber) {
         if (!unlocked(session)) return ResponseEntity.status(403).body(Map.of("error","Hãy mở khóa lại ví."));
@@ -57,56 +58,73 @@ public class AuthorWalletController {
         }
     }
 
-    @GetMapping("/author/wallet")
-    public String wallet(Authentication auth, HttpSession session, Model model) {
+    @GetMapping({"/author/wallet", "/affiliate/wallet"})
+    public String wallet(Authentication auth, HttpServletRequest request, HttpSession session, Model model) {
+        String base = walletBase(request);
+        model.addAttribute("walletBase", base);
+        model.addAttribute("walletOwnerLabel", base.startsWith("/affiliate") ? "Tiếp thị" : "Tác giả");
+        model.addAttribute("walletKind", base.startsWith("/affiliate") ? "AFFILIATE" : "AUTHOR");
+        model.addAttribute("walletData", base.startsWith("/affiliate")
+            ? wallet.affiliateWallet(auth.getName()) : wallet.wallet(auth.getName()));
+        model.addAttribute("history", base.startsWith("/affiliate")
+            ? wallet.affiliateHistory(auth.getName()) : wallet.history(auth.getName()));
+        model.addAttribute("withdrawals", base.startsWith("/affiliate")
+            ? wallet.affiliateWithdrawals(auth.getName()) : wallet.withdrawals(auth.getName()));
         if (!unlocked(session)) return "author-wallet-lock";
-        model.addAttribute("wallet", wallet.wallet(auth.getName()));
-        model.addAttribute("history", wallet.history(auth.getName()));
-        model.addAttribute("withdrawals", wallet.withdrawals(auth.getName()));
         return "author-wallet";
     }
 
-    @PostMapping("/author/wallet/unlock")
-    public String unlock(Authentication auth, HttpSession session, @RequestParam String password,
+    @PostMapping({"/author/wallet/unlock", "/affiliate/wallet/unlock"})
+    public String unlock(Authentication auth, HttpServletRequest request, HttpSession session, @RequestParam String password,
                          RedirectAttributes flash) {
+        String base = walletBase(request);
         if (!wallet.passwordMatches(auth.getName(), password)) {
             flash.addFlashAttribute("error", "Mật khẩu chưa chính xác.");
-            return "redirect:/author/wallet";
+            return "redirect:" + base;
         }
         session.removeAttribute("recipient");
         session.setAttribute(UNLOCKED_AT, System.currentTimeMillis());
-        return "redirect:/author/wallet";
+        return "redirect:" + base;
     }
 
-    @PostMapping("/author/wallet/lock")
-    public String lock(HttpSession session) {
+    @PostMapping({"/author/wallet/lock", "/affiliate/wallet/lock"})
+    public String lock(HttpServletRequest request, HttpSession session) {
         session.removeAttribute(UNLOCKED_AT);
-        return "redirect:/author/wallet";
+        return "redirect:" + walletBase(request);
     }
 
-    @PostMapping("/author/wallet/withdraw")
-    public String withdraw(Authentication auth, HttpSession session,
+    @PostMapping({"/author/wallet/withdraw", "/affiliate/wallet/withdraw"})
+    public String withdraw(Authentication auth, HttpServletRequest request, HttpSession session,
                            @RequestParam String password, @RequestParam long amountVnd,
                            @RequestParam String bankBin,
                            @RequestParam String accountNumber, RedirectAttributes flash) {
+        String base = walletBase(request);
+        boolean affiliate = base.startsWith("/affiliate");
         if (!unlocked(session)) {
             flash.addFlashAttribute("error", "Phiên ví đã hết hạn. Hãy xác thực lại mật khẩu.");
-            return "redirect:/author/wallet";
+            return "redirect:" + base;
         }
         if (!wallet.passwordMatches(auth.getName(), password)) {
             flash.addFlashAttribute("error", "Mật khẩu chưa chính xác; chưa tạo lệnh rút.");
-            return "redirect:/author/wallet";
+            return "redirect:" + base;
         }
         try {
             if (!(session.getAttribute("recipient") instanceof Recipient r) || !r.bin().equals(bankBin)
                 || !r.number().equals(accountNumber) || System.currentTimeMillis() - r.time() > UNLOCK_TTL_MILLIS)
                 throw new IllegalArgumentException("Hãy xác minh lại người nhận trước khi rút tiền.");
-            long requestId = wallet.requestWithdrawal(auth.getName(), amountVnd, r.bank(), r.holder(), r.number());
+            long requestId = affiliate
+                ? wallet.requestAffiliateWithdrawal(auth.getName(), amountVnd, r.bank(), r.holder(), r.number())
+                : wallet.requestWithdrawal(auth.getName(), amountVnd, r.bank(), r.holder(), r.number());
             flash.addFlashAttribute("success", "Đã tạo yêu cầu rút #" + requestId + ". Số tiền đã được giữ khỏi số dư khả dụng trong lúc chờ xử lý.");
         } catch (IllegalArgumentException | IllegalStateException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
         }
-        return "redirect:/author/wallet";
+        return "redirect:" + base;
+    }
+
+    private String walletBase(HttpServletRequest request) {
+        return request.getRequestURI().startsWith(request.getContextPath() + "/affiliate/")
+            ? "/affiliate/wallet" : "/author/wallet";
     }
 
     private boolean unlocked(HttpSession session) {

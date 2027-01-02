@@ -1,1 +1,70 @@
-<!doctype html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dashboard · UTECommerce</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div th:replace="~{fragments :: nav}"></div><main class="page"><p class="eyebrow">ADMIN ANALYTICS</p><h1>Dashboard</h1><p class="muted">Số liệu tổng hợp trực tiếp từ dữ liệu PostgreSQL trong bộ lọc.</p><form id="dash-filter" class="catalog-tools"><label>Từ ngày<input id="dash-from" type="date" required></label><label>Đến ngày<input id="dash-to" type="date" required></label><label>Danh mục<select id="dash-category"><option value="">Tất cả danh mục</option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></label><label>Nguồn dữ liệu<select id="dash-origin"><option value="ALL">Tất cả</option><option value="LIVE">LIVE</option><option value="SYNTHETIC">SYNTHETIC</option></select></label><label>Kênh<input id="dash-channel" placeholder="vd. facebook"></label><button class="btn button small-button">Áp dụng</button><button id="dash-reset" type="button" class="btn button outline small-button">30 ngày</button></form><div id="dash-error" class="flash error" hidden></div><div class="kpi-grid"><article class="kpi"><span>Doanh thu đã trả</span><strong id="kpi-revenue">—</strong><small id="kpi-orders"></small></article><article class="kpi"><span>Phần tác giả</span><strong id="kpi-author">—</strong></article><article class="kpi"><span>Affiliate</span><strong id="kpi-affiliate">—</strong></article><article class="kpi"><span>Phần sàn</span><strong id="kpi-platform">—</strong></article></div><div class="dashboard-grid"><section class="panel"><h2>D1 · Doanh thu và chia tiền</h2><div id="chart-revenue" class="chart-bars"></div></section><section class="panel"><h2>D2 · Tải và kích hoạt</h2><div id="chart-activity" class="chart-bars"></div><div id="activity-total" class="metric-row"></div></section><section class="panel"><h2>D3 · Lead → trả phí</h2><div id="chart-leads" class="metric-row"></div><p class="muted small">Đơn trả phí trong 30 ngày sau khi nhận lead.</p></section><section class="panel"><h2>D4 · Phễu hành vi</h2><div id="chart-funnel" class="chart-bars"></div></section><section class="panel"><h2>D5 · Nguồn traffic</h2><div id="chart-sources"></div></section><section class="panel"><h2>D6 · Giám sát an toàn</h2><div id="chart-safety"></div></section></div></main><script th:src="@{/js/dashboard.js}" defer></script><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard · UTECommerce</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body class="dashboard-theme">
+  <div th:replace="~{fragments :: nav}"></div>
+  <main class="page dashboard-page">
+    <header class="dashboard-heading">
+      <div><p class="eyebrow">ADMIN ANALYTICS</p><h1>Dashboard</h1><p>Tổng quan doanh thu, phân chia hoa hồng và hiệu quả tài nguyên miễn phí.</p></div>
+      <span class="dashboard-live"><i></i>DỮ LIỆU THEO BỘ LỌC</span>
+    </header>
+
+    <form id="dash-filter" class="dashboard-filter">
+      <label>Từ ngày<input id="dash-from" type="date" required></label>
+      <label>Đến ngày<input id="dash-to" type="date" required></label>
+      <label>Danh mục<select id="dash-category"><option value="">Tất cả danh mục</option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></label>
+      <label>Dữ liệu<select id="dash-origin"><option value="ALL">Tất cả</option><option value="LIVE">LIVE</option><option value="SYNTHETIC">SYNTHETIC</option></select></label>
+      <label>Kênh<input id="dash-channel" placeholder="facebook, google..."></label>
+      <button class="btn button small-button" type="submit">Áp dụng</button>
+      <button id="dash-reset" type="button" class="btn button outline small-button">30 ngày</button>
+    </form>
+    <div id="dash-error" class="dashboard-error" role="alert" hidden></div>
+
+    <section class="dashboard-kpis" aria-label="Chỉ số tổng quan">
+      <article class="dashboard-kpi"><span>Doanh số gộp</span><strong id="kpi-revenue">—</strong><small id="kpi-orders"></small></article>
+      <article class="dashboard-kpi"><span>Doanh thu sàn sau chia</span><strong id="kpi-platform">—</strong><small>Chưa trừ phí thanh toán và vận hành</small></article>
+      <article class="dashboard-kpi dashboard-kpi-split"><span>Hoa hồng</span><div><strong id="kpi-author">—</strong><small>Tác giả</small></div><div><strong id="kpi-affiliate">—</strong><small>Affiliate</small></div></article>
+      <article class="dashboard-kpi"><span>Tổng lượt tải</span><strong id="kpi-downloads">—</strong><small id="kpi-download-detail"></small></article>
+      <article class="dashboard-kpi"><span>Kích hoạt License</span><strong id="kpi-activations">—</strong><small>Trong khoảng đã chọn</small></article>
+      <article class="dashboard-kpi"><span>Free → Paid</span><strong id="kpi-conversion">—</strong><small id="kpi-conversion-detail"></small></article>
+    </section>
+
+    <section class="dashboard-primary-charts" aria-label="Biểu đồ chính">
+      <article class="dashboard-card dashboard-revenue-card">
+        <header class="dashboard-card-heading"><div><h2>Doanh thu ròng vs hoa hồng tác giả &amp; Affiliate</h2><p>Phân chia từ các đơn đã thanh toán, theo kỳ đã chọn.</p></div><label class="dashboard-period">Gộp theo<select id="dash-period"><option value="week">Tuần</option><option value="month">Tháng</option></select></label></header>
+        <div class="dashboard-legend"><span><i class="legend-platform"></i>Doanh thu sàn sau chia</span><span><i class="legend-author"></i>Hoa hồng tác giả</span><span><i class="legend-affiliate"></i>Hoa hồng Affiliate</span></div>
+        <div id="chart-revenue" class="dashboard-chart revenue-chart" aria-live="polite"></div>
+        <p class="dashboard-footnote">Phần sàn là số còn lại sau khi chia cho tác giả và Affiliate; chưa trừ phí cổng thanh toán, hoàn tiền hoặc chi phí vận hành.</p>
+      </article>
+
+      <article class="dashboard-card dashboard-activity-card">
+        <header class="dashboard-card-heading"><div><h2>Lượt tải &amp; kích hoạt License</h2><p>Phân bố hoạt động theo thời gian.</p></div></header>
+        <div class="dashboard-legend"><span><i class="legend-download"></i>Lượt tải</span><span><i class="legend-activation"></i>Kích hoạt License</span></div>
+        <div id="chart-activity" class="dashboard-chart activity-chart" aria-live="polite"></div>
+        <div id="activity-total" class="dashboard-chart-summary"></div>
+      </article>
+
+      <article class="dashboard-card dashboard-conversion-card">
+        <header class="dashboard-card-heading"><div><h2>Tỷ lệ chuyển đổi Free → Paid</h2><p>Đơn trả phí trong 30 ngày sau khi nhận tài nguyên miễn phí.</p></div></header>
+        <div id="chart-leads" class="lead-funnel" aria-live="polite"></div>
+        <p class="dashboard-footnote">Tỷ lệ tính trên email nhận tài nguyên miễn phí duy nhất trong khoảng đã chọn.</p>
+      </article>
+    </section>
+
+    <section class="dashboard-secondary-grid" aria-label="Phân tích bổ sung">
+      <article class="dashboard-card"><h2>Phễu hành vi toàn sàn</h2><div id="chart-funnel" class="secondary-chart"></div></article>
+      <article class="dashboard-card"><h2>Nguồn traffic</h2><div id="chart-sources" class="secondary-list"></div></article>
+      <article class="dashboard-card"><h2>Giám sát an toàn</h2><div id="chart-safety" class="secondary-list"></div></article>
+    </section>
+  </main>
+  <script th:src="@{/js/dashboard.js}" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+</body>
+</html>

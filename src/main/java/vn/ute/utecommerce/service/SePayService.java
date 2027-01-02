@@ -44,8 +44,8 @@ public class SePayService {
 
     public String qrDataUri(long amountVnd, String paymentCode) {
         if (!configured() || amountVnd <= 0) throw new IllegalStateException("Thiếu thông tin SePay/VietQR trong .env.");
-        String bankAccountInfo = tlv("00", bankBin) + tlv("01", bankAccount) + tlv("02", "QRIBFTTA");
-        String merchantInfo = tlv("00", "A000000727") + tlv("01", bankAccountInfo);
+        String bankAccountInfo = tlv("00", bankBin) + tlv("01", bankAccount);
+        String merchantInfo = tlv("00", "A000000727") + tlv("01", bankAccountInfo) + tlv("02", "QRIBFTTA");
         String additionalData = tlv("08", paymentCode);
         String payload = tlv("00", "01") + tlv("01", "12") + tlv("38", merchantInfo)
             + tlv("53", "704") + tlv("54", Long.toString(amountVnd)) + tlv("58", "VN")
