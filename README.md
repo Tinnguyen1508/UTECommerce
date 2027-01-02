@@ -65,13 +65,14 @@ Trên trang catalog và chi tiết sản phẩm, tác giả/người mua đã đ
 - **Quên mật khẩu:** trang đăng nhập có liên kết yêu cầu email đặt lại. Liên kết ngẫu nhiên chỉ dùng một lần, hết hạn sau 30 phút; chỉ tài khoản đã xác thực mới nhận được email đặt lại.
 - **Private storage:** đổi `PRIVATE_STORAGE_DIR` sang thư mục bền vững, được backup và không được expose dưới static web root. ZIP upload giới hạn 50 MB và được kiểm tra trước khi lưu.
 - **Dữ liệu dashboard:** `DEMO_SYNTHETIC_SEED=true` tạo bộ dữ liệu demo gắn nhãn `SYNTHETIC` (tài khoản, catalog, đơn hàng, tracking, lead, affiliate và license). Bộ này chỉ thêm một lần; tài khoản synthetic dùng mật khẩu `Synthetic@123`.
-- **License key:** có thể cung cấp `LICENSE_PRIVATE_KEY_BASE64` và `LICENSE_PUBLIC_KEY_BASE64`; nếu bỏ trống, ứng dụng tự tạo cặp khóa Ed25519 ổn định trong private storage.
+- **License key:** có thể cung cấp `LICENSE_PRIVATE_KEY_BASE64`, `LICENSE_PUBLIC_KEY_BASE64` và `LICENSE_ENCRYPTION_KEY_BASE64`; nếu bỏ trống, ứng dụng tự tạo cặp khóa Ed25519 và khóa AES-256 ổn định trong private storage. Sao lưu thư mục này an toàn; mất khóa sẽ làm chữ ký cũ không xác minh được hoặc không giải mã được license đã cấp. Key mới được tạo ngẫu nhiên, chỉ lưu dạng hash và ciphertext AES-GCM; payload ký gắn key với item, sản phẩm và mã đơn.
 
 ## Endpoint hữu ích
 
 - `GET /robots.txt` và `GET /sitemap.xml`
 - `POST /api/track` nhận tracking event từ trình duyệt
-- `POST /api/licenses/verify` xác minh license
+- `POST /api/licenses/verify` xác minh license công khai bằng body JSON `{"licenseKey":"UTE-..."}`; giới hạn 30 lần/phút/IP
+- `GET /api/licenses/public-key` trả public key Ed25519 và `keyId` để phần mềm bên ngoài xác minh chữ ký
 - `GET /api/payment/vnpay-ipn` callback IPN của VNPay (POST cũng được hỗ trợ)
 - `/author/wallet` ví thu nhập và lịch sử rút của tác giả
 - `/admin/withdrawals` xử lý yêu cầu rút tiền
@@ -79,4 +80,4 @@ Trên trang catalog và chi tiết sản phẩm, tác giả/người mua đã đ
 
 ## Ghi chú
 
-Ứng dụng dùng PostgreSQL hiện có trong repo và Spring Security. Email, VNPay và thông báo WebSocket cần dịch vụ tương ứng đang chạy để kiểm tra tích hợp ngoài demo. Thông tin đăng nhập demo chỉ dành cho local; hãy thay hoặc tắt dữ liệu demo khi triển khai môi trường dùng thật.
+Ứng dụng dùng PostgreSQL hiện có trong repo và Spring Security. Email, VNPay và thông báo WebSocket cần dịch vụ tương ứng đang chạy để kiểm tra tích hợp ngoài demo. License kiểm tra trạng thái thanh toán/thu hồi ở database; việc kích hoạt thiết bị hiện là quy trình thủ công trong trang tài khoản, chưa phải SDK nhúng để khóa/mở chức năng bên trong ứng dụng do người bán phát hành. Thông tin đăng nhập demo chỉ dành cho local; hãy thay hoặc tắt dữ liệu demo khi triển khai môi trường dùng thật.

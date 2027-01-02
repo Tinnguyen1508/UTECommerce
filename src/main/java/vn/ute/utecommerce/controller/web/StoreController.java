@@ -15,6 +15,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.stereotype.Controller;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import vn.ute.utecommerce.service.CommerceService;
@@ -36,20 +38,30 @@ public class StoreController {
     private final vn.ute.utecommerce.service.CatalogMarketingService catalog;
     private final vn.ute.utecommerce.service.VnPayService vnPay;
     private final vn.ute.utecommerce.service.SePayService sePay;
+    private final vn.ute.utecommerce.service.ProductFeedbackService feedback;
+    private final vn.ute.utecommerce.service.RecentlyViewedService recentlyViewed;
+    private final vn.ute.utecommerce.service.PromotionService promotions;
 
     public StoreController(CommerceService commerce,
                            vn.ute.utecommerce.service.CatalogMarketingService catalog,
                            vn.ute.utecommerce.service.VnPayService vnPay,
-                           vn.ute.utecommerce.service.SePayService sePay) {
+                           vn.ute.utecommerce.service.SePayService sePay,
+                           vn.ute.utecommerce.service.ProductFeedbackService feedback,
+                           vn.ute.utecommerce.service.RecentlyViewedService recentlyViewed,
+                           vn.ute.utecommerce.service.PromotionService promotions) {
         this.commerce = commerce;
         this.catalog = catalog;
         this.vnPay = vnPay;
         this.sePay = sePay;
+        this.feedback = feedback;
+        this.recentlyViewed = recentlyViewed;
+        this.promotions = promotions;
     }
 
     @GetMapping("/")
     public String landing(Model model) {
         model.addAttribute("categories", catalog.categories());
+        model.addAttribute("featuredProducts", catalog.products(null, null, "best-selling", 0, 12));
         return "landing";
     }
 
@@ -57,29 +69,61 @@ public class StoreController {
     public String home(@RequestParam(required = false) String q,
                        @RequestParam(required = false) String category,
                        @RequestParam(defaultValue = "newest") String sort,
+                       @RequestParam(defaultValue = "0") int page,
                        Model model) {
-        model.addAttribute("products", catalog.products(q, category, sort));
+        int pageSize = 20;
+        int totalCount = catalog.countProducts(q, category);
+        int pageCount = Math.max(1, (int) Math.ceil(totalCount / (double) pageSize));
+        int safePage = Math.max(0, Math.min(page, pageCount - 1));
+        model.addAttribute("products", catalog.products(q, category, sort, safePage, pageSize));
         model.addAttribute("categories", catalog.categories());
         model.addAttribute("q", q == null ? "" : q);
         model.addAttribute("selectedCategory", category == null ? "" : category);
         model.addAttribute("selectedSort", sort);
+        model.addAttribute("currentPage", safePage);
+        model.addAttribute("pageCount", pageCount);
         model.addAttribute("sepayConfigured", sePay.configured());
         return "store";
     }
 
     @GetMapping("/products/{slug}")
-    public String product(@PathVariable String slug, Model model) {
-        model.addAttribute("product", catalog.product(slug));
+    public String product(@PathVariable String slug, Authentication auth, Model model) {
+        Map<String, Object> product = catalog.product(slug);
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName()))
+            recentlyViewed.record(auth.getName(), ((Number) product.get("id")).longValue());
+        model.addAttribute("product", product);
+        model.addAttribute("ratingCount", product.get("rating_count") instanceof Number count ? count.intValue() : 0);
+        model.addAttribute("ratingAverage", product.get("rating_average") instanceof Number average ? average.doubleValue() : 0.0);
+        model.addAttribute("feedbackList", feedback.forProduct(((Number) product.get("id")).longValue()));
+        boolean signedIn = auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName());
+        model.addAttribute("canReview", signedIn && feedback.canReview(((Number) product.get("id")).longValue(), auth.getName()));
         model.addAttribute("sepayConfigured", sePay.configured());
         return "product-detail";
     }
 
+    @PostMapping("/products/{slug}/feedback")
+    public String addFeedback(@PathVariable String slug, Authentication auth,
+                              @RequestParam int rating, @RequestParam String body,
+                              @RequestParam(required = false) String mediaUrl,
+                              RedirectAttributes flash) {
+        try {
+            Map<String, Object> product = catalog.product(slug);
+            feedback.add(((Number) product.get("id")).longValue(), auth.getName(), rating, body, mediaUrl);
+            flash.addFlashAttribute("success", "Đã gửi đánh giá sản phẩm.");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/products/" + slug + "#reviews";
+    }
+
     @PostMapping("/wishlist/{productId}")
-    public String toggleWishlist(@PathVariable long productId, Authentication auth,
-                                 RedirectAttributes flash) {
-        catalog.toggleWishlist(auth.getName(), productId);
-        flash.addFlashAttribute("success", "Đã cập nhật danh sách yêu thích.");
-        return "redirect:/explore";
+    public ResponseEntity<?> toggleWishlist(@PathVariable long productId, Authentication auth,
+                                 @RequestHeader(name = "X-Requested-With", required = false) String requestedWith) {
+        boolean saved = catalog.toggleWishlist(auth.getName(), productId);
+        if ("XMLHttpRequest".equalsIgnoreCase(requestedWith)) {
+            return ResponseEntity.ok(Map.of("saved", saved));
+        }
+        return ResponseEntity.status(HttpStatus.SEE_OTHER).header(HttpHeaders.LOCATION, "/explore").build();
     }
 
     @GetMapping("/wishlist")
@@ -222,22 +266,60 @@ public class StoreController {
     }
 
     @GetMapping("/licenses/{licenseId}/download")
-    public ResponseEntity<ByteArrayResource> download(@PathVariable long licenseId, Authentication auth) {
-        byte[] bytes = commerce.download(auth.getName(), licenseId);
-        String filename = "UTECommerce-demo-" + licenseId + ".zip";
-        return ResponseEntity.ok()
-            .contentType(MediaType.parseMediaType("application/zip"))
-            .header(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString())
-            .contentLength(bytes.length)
-            .body(new ByteArrayResource(bytes));
+    public Object download(@PathVariable long licenseId, Authentication auth, RedirectAttributes flash) {
+        try {
+            byte[] bytes = commerce.download(auth.getName(), licenseId);
+            String filename = "UTECommerce-license-" + licenseId + ".zip";
+            return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                    ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString())
+                .contentLength(bytes.length)
+                .body(new ByteArrayResource(bytes));
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/licenses";
+        }
     }
 
     @GetMapping("/author/products")
     public String authorProducts(Authentication auth, Model model) {
         model.addAttribute("products", commerce.authorProducts(auth.getName()));
         model.addAttribute("categories", commerce.authorCategories());
+        model.addAttribute("promotionProducts", promotions.productOptionsForAuthor(auth.getName()));
+        model.addAttribute("promotions", promotions.listForAuthor(auth.getName()));
         return "author-products";
+    }
+
+    @GetMapping("/author/orders")
+    public String authorOrders(Authentication auth, Model model) {
+        model.addAttribute("sales", commerce.authorSales(auth.getName()));
+        return "author-orders";
+    }
+
+    @PostMapping("/author/promotions")
+    public String authorPromotion(Authentication auth, @RequestParam long productId, @RequestParam String name,
+                                  @RequestParam int discountPercent, @RequestParam String startsAt,
+                                  @RequestParam String endsAt, RedirectAttributes flash) {
+        try {
+            java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+            promotions.createForAuthor(productId, name, discountPercent,
+                java.time.LocalDateTime.parse(startsAt).atZone(zone).toOffsetDateTime(),
+                java.time.LocalDateTime.parse(endsAt).atZone(zone).toOffsetDateTime(), auth.getName());
+            flash.addFlashAttribute("success", "Đã tạo chương trình giảm giá cho sản phẩm của bạn.");
+        } catch (IllegalArgumentException | java.time.DateTimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/author/products";
+    }
+
+    @PostMapping("/author/promotions/{id}/deactivate")
+    public String stopAuthorPromotion(@PathVariable long id, Authentication auth, RedirectAttributes flash) {
+        try {
+            promotions.deactivateForAuthor(id, auth.getName());
+            flash.addFlashAttribute("success", "Đã kết thúc chương trình giảm giá.");
+        } catch (IllegalArgumentException ex) { flash.addFlashAttribute("error", ex.getMessage()); }
+        return "redirect:/author/products";
     }
 
     @PostMapping("/author/products")
@@ -248,10 +330,11 @@ public class StoreController {
                                 @RequestParam long categoryId,
                                 @RequestParam(required = false) String demoUrl,
                                 @RequestParam(required = false) String previewImageUrls,
+                                @RequestParam(required = false) MultipartFile introVideo,
                                 @RequestParam MultipartFile file,
                                 RedirectAttributes flash) {
         try {
-            commerce.submitProduct(auth.getName(), name, description, priceVnd, categoryId, demoUrl, previewImageUrls, file);
+            commerce.submitProduct(auth.getName(), name, description, priceVnd, categoryId, demoUrl, previewImageUrls, file, introVideo);
             flash.addFlashAttribute("success", "Đã gửi sản phẩm và ZIP để admin duyệt.");
         } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -267,12 +350,24 @@ public class StoreController {
                                 @RequestParam long categoryId,
                                 @RequestParam(required = false) String demoUrl,
                                 @RequestParam(required = false) String previewImageUrls,
+                                @RequestParam(required = false) MultipartFile introVideo,
                                 @RequestParam(required = false) MultipartFile file,
                                 RedirectAttributes flash) {
         try {
-            commerce.updateAuthorProduct(auth.getName(), productId, name, description, priceVnd, categoryId, demoUrl, previewImageUrls, file);
+            commerce.updateAuthorProduct(auth.getName(), productId, name, description, priceVnd, categoryId, demoUrl, previewImageUrls, file, introVideo);
             flash.addFlashAttribute("success", "Đã cập nhật sản phẩm và gửi lại chờ duyệt.");
         } catch (IllegalArgumentException | IllegalStateException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/author/products";
+    }
+
+    @PostMapping("/author/products/{productId}/archive")
+    public String archiveAuthorProduct(Authentication auth, @PathVariable long productId, RedirectAttributes flash) {
+        try {
+            commerce.archiveAuthorProduct(auth.getName(), productId);
+            flash.addFlashAttribute("success", "Đã gỡ sản phẩm khỏi gian hàng. Lịch sử đơn hàng và license vẫn được lưu.");
+        } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/author/products";
@@ -302,15 +397,20 @@ public class StoreController {
     @ControllerAdvice
     static class SharedViewModel {
         private final CommerceService commerce;
+        private final vn.ute.utecommerce.service.AdministrationService administration;
 
-        SharedViewModel(CommerceService commerce) {
+        SharedViewModel(CommerceService commerce,
+                        vn.ute.utecommerce.service.AdministrationService administration) {
             this.commerce = commerce;
+            this.administration = administration;
         }
 
         @ModelAttribute
         void shared(Authentication auth, Model model) {
             boolean signedIn = auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName());
             model.addAttribute("currentUser", signedIn ? auth.getName() : null);
+            Object fullName = signedIn ? administration.profile(auth.getName()).get("full_name") : null;
+            model.addAttribute("currentUserFullName", fullName == null ? null : fullName.toString());
             model.addAttribute("cartCount", signedIn ? commerce.cartCount(auth.getName()) : 0);
             model.addAttribute("isAdmin", signedIn && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())));
@@ -318,6 +418,10 @@ public class StoreController {
                 .anyMatch(a -> "ROLE_AFFILIATE".equals(a.getAuthority())));
             model.addAttribute("isAuthor", signedIn && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_AUTHOR".equals(a.getAuthority())));
+            model.addAttribute("isManager", signedIn && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_MANAGER".equals(a.getAuthority())));
+            model.addAttribute("isShipper", signedIn && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SHIPPER".equals(a.getAuthority())));
         }
     }
 

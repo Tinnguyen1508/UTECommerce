@@ -7,6 +7,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,18 +24,20 @@ public class FreeClaimController {
     public FreeClaimController(FreeClaimService freeClaims) { this.freeClaims = freeClaims; }
 
     @PostMapping("/free/claim")
-    public String claim(@RequestParam long productId, @RequestParam String email,
+    public String claim(@RequestParam long productId, @RequestParam(required = false) String email,
                         @RequestParam(defaultValue = "false") boolean marketingOptIn,
-                        Model model, RedirectAttributes flash) {
+                        Authentication auth, Model model, RedirectAttributes flash) {
         try {
-            FreeClaimService.ClaimResult result = freeClaims.claim(productId, email, marketingOptIn);
+            String claimEmail = auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())
+                ? auth.getName() : email;
+            FreeClaimService.ClaimResult result = freeClaims.claim(productId, claimEmail, marketingOptIn);
             model.addAttribute("link", result.link());
             model.addAttribute("emailSent", result.emailSent());
             model.addAttribute("productName", result.productName());
             return "free-claim-result";
         } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
-            return "redirect:/products/free-icon-starter-pack";
+            return "redirect:/explore";
         }
     }
 

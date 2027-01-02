@@ -14,8 +14,19 @@ import vn.ute.utecommerce.service.AdministrationService;
 @Controller
 public class AdministrationController {
     private final AdministrationService administration;
+    private final vn.ute.utecommerce.service.RecentlyViewedService recentlyViewed;
 
-    public AdministrationController(AdministrationService administration) { this.administration = administration; }
+    public AdministrationController(AdministrationService administration,
+                                    vn.ute.utecommerce.service.RecentlyViewedService recentlyViewed) {
+        this.administration = administration;
+        this.recentlyViewed = recentlyViewed;
+    }
+
+    @GetMapping("/account/recently-viewed")
+    public String recentlyViewed(Authentication auth, Model model) {
+        model.addAttribute("products", recentlyViewed.list(auth.getName()));
+        return "recently-viewed";
+    }
 
     @GetMapping("/account/profile")
     public String profile(Authentication auth, Model model) {
@@ -60,7 +71,13 @@ public class AdministrationController {
 
     @GetMapping("/admin/users")
     public String users(@RequestParam(required = false) String q, Model model) {
-        model.addAttribute("users", administration.users(q));
+        var users = administration.users(q);
+        for (var user : users) {
+            String rawRoles = String.valueOf(user.get("roles"));
+            user.put("roles_display", java.util.Arrays.stream(rawRoles.split(",\\s*"))
+                .map(this::roleLabel).collect(java.util.stream.Collectors.joining(", ")));
+        }
+        model.addAttribute("users", users);
         model.addAttribute("q", q == null ? "" : q);
         return "admin-users";
     }
@@ -81,8 +98,17 @@ public class AdministrationController {
 
     @PostMapping("/admin/users/{id}/revoke")
     public String revoke(@PathVariable long id, @RequestParam String role, Authentication auth, RedirectAttributes flash) {
-        try { administration.revoke(id,role,auth.getName()); flash.addFlashAttribute("success","Đã thu hồi quyền."); }
+        try { administration.revoke(id,role,auth.getName()); flash.addFlashAttribute("success","Đã thu hồi vai trò: " + roleLabel(role) + "."); }
         catch (IllegalArgumentException ex) { flash.addFlashAttribute("error",ex.getMessage()); }
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/admin/users/{id}/grant")
+    public String grant(@PathVariable long id, @RequestParam String role, Authentication auth, RedirectAttributes flash) {
+        try {
+            administration.grantRole(id, role, auth.getName());
+            flash.addFlashAttribute("success", "Đã cấp vai trò " + roleLabel(role) + ".");
+        } catch (IllegalArgumentException | IllegalStateException ex) { flash.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/admin/users";
     }
 
@@ -94,4 +120,15 @@ public class AdministrationController {
         } catch (IllegalArgumentException ex) { flash.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/admin/users";
     }
-}
+
+    private String roleLabel(String role) {
+        return switch (role) {
+            case "CUSTOMER" -> "Khách hàng";
+            case "AUTHOR" -> "Tác giả";
+            case "AFFILIATE" -> "Tiếp thị liên kết";
+            case "ADMIN" -> "Quản trị viên";
+            case "MANAGER" -> "Quản lý";
+            case "SHIPPER" -> "Người giao hàng";
+            default -> role;
+        };
+    }}

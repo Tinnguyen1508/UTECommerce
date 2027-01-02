@@ -1,0 +1,96 @@
+#author-action-panels.author-action-overlay:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 28px;
+  background: rgba(10, 39, 31, .45);
+  backdrop-filter: blur(5px);
+}
+
+.author-action-panel {
+  width: min(1420px, 100%);
+  max-height: calc(100vh - 56px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid #dfe9e4;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 28px 90px rgba(12, 49, 37, .25);
+}
+
+.author-editor-header {
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 34px 44px;
+  color: #fff;
+  background: #0b3d30;
+}
+
+.author-editor-header h2 { margin: 0 0 4px; font-size: clamp(1.8rem, 3vw, 2.7rem); }
+.author-editor-header p { margin: 0; color: #b3d3c8; font-size: 1.05rem; }
+.author-editor-close { width: 54px; height: 54px; flex: 0 0 auto; border: 0; border-radius: 16px; color: #fff; background: #ffffff20; font-size: 2rem; line-height: 1; }
+.author-editor-close:hover { background: #ffffff35; }
+
+.author-editor-form { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr); }
+.author-editor-info, .author-editor-assets { display: grid; align-content: start; gap: 19px; padding: 34px 44px 42px; }
+.author-editor-info { background: #fff; }
+.author-editor-assets { border-left: 1px solid #e3ece7; background: #f3f8f5; }
+.author-editor-info h3, .author-editor-assets h3 { margin: 0 0 2px; font-size: 1.35rem; }
+.author-editor-info label, .author-editor-assets > label:not(.author-file-heading):not(.author-video-picker) { display: grid; gap: 8px; margin: 0; color: #17382e; font-size: .95rem; font-weight: 650; }
+.author-editor-info label span { display: flex; justify-content: space-between; gap: 12px; }
+.author-editor-info label small, .author-file-heading small { color: #778e85; font-size: .82rem; font-weight: 450; }
+.author-editor-info input, .author-editor-info textarea, .author-editor-info select, .author-editor-assets input[type=number] {
+  width: 100%; min-height: 52px; border: 1px solid #d3e1da; border-radius: 14px; padding: 12px 15px;
+  color: #16352c; background: #fff; font: inherit; font-weight: 450;
+}
+.author-editor-info textarea { min-height: 116px; resize: vertical; }
+.author-editor-info input::placeholder, .author-editor-info textarea::placeholder { color: #8da49b; }
+.author-editor-info input:focus, .author-editor-info textarea:focus, .author-editor-info select:focus, .author-editor-assets input:focus { outline: 0; border-color: #06966d; box-shadow: 0 0 0 4px #05966918; }
+
+.author-file-heading { display: flex; justify-content: space-between; gap: 12px; margin: 3px 0 -10px; font-size: .95rem; font-weight: 700; }
+.author-upload-card { min-height: 180px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; overflow: hidden; border: 2px dashed #159b71; border-radius: 19px; color: #17382e; background: #e9f7f1; text-align: center; cursor: pointer; }
+.author-upload-card.drag-over { border-color: #087554; background: #d6f1e5; }
+.author-upload-card svg { width: 54px; height: 54px; margin-bottom: 7px; padding: 13px; border-radius: 18px; color: #fff; background: #079b70; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.author-upload-card strong { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
+.author-upload-card span { color: #5e7a6f; font-size: .9rem; }
+.author-file-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.author-upload-card:focus-within, .author-video-picker:focus-within { outline: 3px solid #159b7160; outline-offset: 3px; }
+.author-video-label, .author-price-label { margin: 1px 0 -10px; color: #17382e; font-size: .95rem; font-weight: 700; }
+.author-video-picker { min-height: 58px; position: relative; display: flex; align-items: center; gap: 13px; overflow: hidden; border: 1px solid #d3e1da; border-radius: 14px; padding: 10px 14px; background: #fff; cursor: pointer; }
+.author-video-picker span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.author-video-picker b { color: #07845f; white-space: nowrap; }
+.author-video-icon { color: #079b70; font-size: 1.35rem; }
+.author-file-hint { margin-top: -11px; color: #718b80; font-size: .82rem; }
+.author-price-box { display: flex; align-items: center; gap: 12px; border: 1.5px solid #079b70; border-radius: 17px; padding: 8px 14px; background: #fff; }
+.author-price-box input { min-width: 0; border: 0!important; padding: 8px 0!important; box-shadow: none!important; font-size: clamp(1.7rem, 3vw, 2.3rem)!important; font-weight: 750!important; }
+.author-price-box span { padding: 8px 13px; border-radius: 12px; color: #087e5c; background: #e6f6ef; font-weight: 750; }
+.author-submit { min-height: 64px; margin-top: 5px; border-radius: 15px; font-size: 1.1rem; }
+.author-review-note { display: flex; gap: 10px; margin: 0; color: #698177; font-size: .9rem; line-height: 1.5; }
+.author-review-note span { color: #079b70; font-size: 1.35rem; }
+.author-edit-notice { grid-column: 1 / -1; margin: 0; padding: 15px 22px; color: #315d4d; background: #e9f7f1; }
+.author-edit-form .author-editor-info, .author-edit-form .author-editor-assets { padding: 25px 30px 30px; }
+.author-editor-assets input[type=file] { width: 100%; border: 1px solid #d3e1da; border-radius: 12px; padding: 10px; background: #fff; color: #35564a; font: inherit; font-weight: 450; }
+
+.author-promotion-editor { width: min(780px, 100%); }
+.author-promotion-body { display: grid; gap: 14px; padding: 30px 40px 36px; }
+.author-promotion-body .stack-form { gap: 16px; }
+.author-promotion-body .review-card { margin: 0; }
+
+@media (max-width: 900px) {
+  .author-editor-form { grid-template-columns: minmax(0, 1fr); }
+  .author-editor-assets { border-top: 1px solid #e3ece7; border-left: 0; }
+}
+@media (max-width: 600px) {
+  #author-action-panels.author-action-overlay:not([hidden]) { align-items: start; padding: 10px; }
+  .author-action-panel { max-height: calc(100vh - 20px); border-radius: 20px; }
+  .author-editor-header { min-height: 108px; padding: 24px 20px; }
+  .author-editor-close { width: 44px; height: 44px; border-radius: 13px; }
+  .author-editor-info, .author-editor-assets, .author-promotion-body { padding: 24px 20px; }
+  .author-upload-card { min-height: 155px; }
+}

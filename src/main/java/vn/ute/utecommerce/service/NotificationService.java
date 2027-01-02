@@ -24,6 +24,13 @@ public class NotificationService {
         messaging.convertAndSendToUser(email, "/queue/notifications", payload);
     }
 
+    @Transactional
+    public void createAndPublish(long userId, String title, String body, String targetUrl) {
+        jdbc.update("insert into notifications(user_id, type, title, body, target_url) values (?, 'DIGITAL_FULFILLMENT', ?, ?, ?)",
+            userId, title, body, targetUrl);
+        publish(userId, title, body, targetUrl);
+    }
+
     private String escape(String value) {
         return value.replace("\\", "\\\\").replace("\"", "\\\"")
             .replace("\r", "").replace("\n", "");

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đơn được phân công · UTECommerce</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}"></head>
+<body><div th:replace="~{fragments :: nav}"></div><main class="page"><div th:replace="~{fragments :: flash}"></div>
+  <p class="eyebrow">DIGITAL FULFILLMENT</p><h1>Đơn được phân công</h1><p class="muted">Xác nhận license đã cấp và file tải sẵn sàng cho người mua.</p>
+  <section class="panel"><div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Mã đơn</th><th>Người mua</th><th>Sản phẩm</th><th>License</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    <tr th:each="order : ${orders}"><td th:text="${order.order_no}"></td><td th:text="${order.buyer}"></td><td th:text="${order.item_count}"></td><td th:text="${order.license_count + '/' + order.item_count}"></td><td><span class="status" th:classappend="${order.status == 'COMPLETED' ? ' paid' : ''}" th:text="${order.status}"></span></td><td><form th:if="${order.status == 'ASSIGNED'}" th:action="@{/shipper/orders/{id}/complete(id=${order.order_id})}" method="post"><button class="btn button small-button"  type="submit">Xác nhận sẵn sàng</button></form></td></tr>
+    <tr th:if="${#lists.isEmpty(orders)}"><td colspan="6" class="text-center muted">Chưa có đơn được phân công.</td></tr>
+  </tbody></table></div></section>
+</main><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body></html>

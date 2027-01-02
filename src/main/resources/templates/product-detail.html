@@ -1,1 +1,61 @@
-<!doctype html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title th:text="${product.name + ' · UTECommerce'}"></title><meta name="description" th:content="${product.description}"><link rel="canonical" th:href="@{/products/{slug}(slug=${product.slug})}"><meta property="og:type" content="product"><meta property="og:title" th:content="${product.name}"><meta property="og:description" th:content="${product.description}"><link rel="stylesheet" th:href="@{/css/app.css}"><script type="application/ld+json" th:inline="text">{"@context":"https://schema.org","@type":"Product","name":[[${product.name}]],"description":[[${product.description}]],"offers":{"@type":"Offer","priceCurrency":"VND","price":[[${product.price_vnd}]],"availability":"https://schema.org/InStock"}}</script></head><body><div th:replace="~{fragments :: nav}"></div><main class="page narrow"><div th:replace="~{fragments :: flash}"></div><p class="eyebrow" th:text="${product.category}"></p><div class="detail-product"><div class="product-art detail-art"><img th:if="${product.preview_url != null}" th:src="${product.preview_url}" alt="Ảnh xem trước sản phẩm"><span th:if="${product.preview_url == null}" class="art-symbol">⌘</span><span class="art-version" th:text="${'v' + product.version}"></span></div><section><h1 th:text="${product.name}"></h1><p class="muted" th:text="${'Tác giả: ' + product.author}"></p><p th:text="${product.description}"></p><a th:if="${product.demo_url != null}" class="button outline small-button" th:href="${product.demo_url}" target="_blank" rel="noopener noreferrer">Xem demo sản phẩm</a><h2 class="detail-price" th:text="${product.price_vnd == 0 ? 'Miễn phí' : product.price_vnd + ' VND'}"></h2><div th:if="${product.price_vnd > 0}" class="actions"><form th:if="${currentUser != null and sepayConfigured}" th:action="@{/checkout/buy-now/{id}(id=${product.id})}" method="post"><button class="button">Mua ngay →</button></form><form th:if="${currentUser != null}" th:action="@{/cart/add/{id}(id=${product.id})}" method="post"><button class="button">Thêm vào giỏ →</button></form><a th:if="${currentUser == null}" class="button" th:href="@{/login}">Đăng nhập để mua</a><form th:if="${currentUser != null}" th:action="@{/wishlist/{id}(id=${product.id})}" method="post"><button class="button outline">♡ Yêu thích</button></form></div><form th:if="${product.price_vnd == 0}" th:action="@{/free/claim}" method="post" class="stack-form"><input type="hidden" name="productId" th:value="${product.id}"><label>Email để nhận link<input type="email" name="email" required></label><label class="checkline"><input type="checkbox" name="marketingOptIn" value="true"> Đồng ý nhận email tiếp thị (tùy chọn)</label><button class="button">Gửi link tải miễn phí →</button></form><div class="notice"><b>Sau checkout</b><p>Sản phẩm trả phí cấp license. Sản phẩm miễn phí gửi token tải có hạn qua email.</p></div></section></div></main></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${product.name + ' · UTECommerce'}">Sản phẩm · UTECommerce</title>
+  <meta name="description" th:content="${product.description}">
+  <link rel="canonical" th:href="@{/products/{slug}(slug=${product.slug})}">
+  <meta property="og:type" content="product"><meta property="og:title" th:content="${product.name}"><meta property="og:description" th:content="${product.description}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}">
+  <script type="application/ld+json" th:inline="text">{"@context":"https://schema.org","@type":"Product","name":[[${product.name}]],"description":[[${product.description}]],"offers":{"@type":"Offer","priceCurrency":"VND","price":[[${product.price_vnd}]],"availability":"https://schema.org/InStock"}}</script>
+</head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="page narrow">
+  <div th:replace="~{fragments :: flash}"></div>
+  <p class="eyebrow" th:text="${product.category}"></p>
+  <div class="detail-product">
+    <div class="product-art detail-art">
+      <img th:if="${product.preview_url != null}" th:src="${product.preview_url}" alt="Ảnh xem trước sản phẩm">
+      <span th:if="${product.preview_url == null}" class="art-symbol">⌘</span>
+      <span class="art-version" th:text="${'v' + product.version}"></span>
+    </div>
+    <section>
+      <h1 th:text="${product.name}"></h1>
+      <p class="muted" th:text="${'Tác giả: ' + product.author}"></p>
+      <p th:text="${product.description}"></p>
+      <section id="reviews" class="panel product-reviews">
+        <h2>Đánh giá của người mua</h2>
+        <p class="muted" th:text="${ratingCount > 0 ? ratingAverage + ' / 5 · ' + ratingCount + ' đánh giá đã mua' : 'Chưa có đánh giá'}"></p>
+        <article class="review-card" th:each="review : ${feedbackList}"><div class="review-meta"><b th:text="${review.reviewer}"></b><span class="status paid" th:text="${review.rating + ' / 5 sao'}"></span></div><p th:text="${review.body}"></p><a th:if="${review.media_url != null}" th:href="${review.media_url}" target="_blank" rel="noopener noreferrer">Mở hình ảnh/video đính kèm</a></article>
+        <form th:if="${canReview}" th:action="@{/products/{slug}/feedback(slug=${product.slug})}" method="post" class="stack-form">
+          <label>Điểm đánh giá<select class="form-select" name="rating" required><option value="5">5 sao</option><option value="4">4 sao</option><option value="3">3 sao</option><option value="2">2 sao</option><option value="1">1 sao</option></select></label>
+          <label>Nhận xét (tối thiểu 50 ký tự)<textarea class="form-control" name="body" minlength="50" maxlength="3000" rows="4" required></textarea></label>
+          <label>Link hình ảnh/video (tùy chọn)<input class="form-control" type="url" name="mediaUrl" placeholder="https://..."></label>
+          <button class="btn button" type="submit">Gửi đánh giá</button>
+        </form>
+        <p class="muted small" th:if="${currentUser != null and !canReview}">Chỉ tài khoản đã thanh toán sản phẩm này mới được đánh giá. Mỗi tài khoản đánh giá một lần.</p>
+        <a th:if="${currentUser == null}" class="btn button outline small-button" th:href="@{/login}">Đăng nhập để đánh giá</a>
+      </section>
+      <a th:if="${product.demo_url != null}"  th:href="${product.demo_url}" target="_blank" rel="noopener noreferrer" class="btn button outline small-button">Xem demo sản phẩm</a>
+      <section th:if="${product.intro_video_url != null}" class="product-intro-video"><h2>Video giới thiệu</h2><video controls preload="metadata" playsinline style="width:100%;max-height:480px;border-radius:14px;background:#0f172a"><source th:src="${product.intro_video_url}"><span>Trình duyệt không hỗ trợ phát video này.</span></video></section>
+      <h2 class="detail-price" th:text="${product.price_vnd == 0 ? 'Miễn phí' : product.price_vnd + ' VND'}"></h2>
+      <div th:if="${product.price_vnd > 0}" class="actions">
+        <form th:if="${currentUser != null and sepayConfigured}" th:action="@{/checkout/buy-now/{id}(id=${product.id})}" method="post"><button class="btn button" type="submit">Mua ngay</button></form>
+        <form th:if="${currentUser != null}" th:action="@{/cart/add/{id}(id=${product.id})}" method="post"><button class="btn button" type="submit">Thêm vào giỏ</button></form>
+        <a th:if="${currentUser == null}"  th:href="@{/login}" class="btn button">Đăng nhập để mua</a>
+        <form th:if="${currentUser != null}" th:action="@{/wishlist/{id}(id=${product.id})}" method="post" class="wishlist-form"><button class="btn button outline" data-ajax-wishlist aria-pressed="false">Yêu thích</button></form>
+      </div>
+      <form th:if="${product.price_vnd == 0}" th:action="@{/free/claim}" method="post" class="stack-form">
+        <input type="hidden" name="productId" th:value="${product.id}">
+        <input th:if="${currentUser != null}" type="hidden" name="email" th:value="${currentUser}">
+        <label th:if="${currentUser == null}">Email để nhận link<input type="email" name="email" required></label>
+        <label class="checkline"><input type="checkbox" name="marketingOptIn" value="true"> Đồng ý nhận email tiếp thị (tùy chọn)</label>
+        <button class="btn button" type="submit"><span class="button-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg></span><span>Lấy ngay</span></button>
+      </form>
+      <div class="notice"><b>Sau checkout</b><p>Sản phẩm trả phí cấp license. Sản phẩm miễn phí gửi token tải có thời hạn qua email.</p></div>
+    </section>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body>
+</html>

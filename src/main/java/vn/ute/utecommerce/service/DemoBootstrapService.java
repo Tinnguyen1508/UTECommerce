@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -13,15 +14,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class DemoBootstrapService implements CommandLineRunner {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
+    private final boolean enabled;
 
-    public DemoBootstrapService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
+    public DemoBootstrapService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
+                                @Value("${DEMO_BOOTSTRAP_SEED:false}") boolean enabled) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
+        this.enabled = enabled;
     }
 
     @Override
     @Transactional
     public void run(String... args) throws Exception {
+        if (!enabled) return;
         seedUser("buyer@utecommerce.local", "Demo Buyer", "CUSTOMER");
         seedUser("author@utecommerce.local", "Demo Author", "AUTHOR");
         seedUser("affiliate@utecommerce.local", "Demo Affiliate", "AFFILIATE");

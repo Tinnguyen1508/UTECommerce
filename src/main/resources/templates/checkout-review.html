@@ -2,7 +2,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Xác nhận đơn hàng · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}">
+  <title>Xác nhận đơn hàng · UTECommerce</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <div th:replace="~{fragments :: nav}"></div>
@@ -21,21 +21,21 @@
       <strong th:text="${#numbers.formatInteger(item.price_vnd, 1, 'POINT') + ' VND'}"></strong>
     </div>
     <div class="total-row"><span>Tổng thanh toán</span><strong th:text="${#numbers.formatInteger(order.total_vnd, 1, 'POINT') + ' VND'}"></strong></div>
-    <section th:if="${order.status == 'PENDING'}" class="notice">
+    <section th:if="${order.status == 'PENDING' and order.expires_at_ms != null}" class="notice">
       <b>Thời hạn thanh toán</b>
       <p>Hoàn tất trong <strong id="countdown">15:00</strong>. Khi hết hạn, đơn sẽ bị hủy và không thể tải sản phẩm.</p>
     </section>
     <section th:if="${order.status == 'EXPIRED'}" class="notice"><b>Đơn hàng đã hết hạn.</b><p>Tạo đơn mới để thanh toán và nhận quyền tải sản phẩm.</p></section>
     <section th:if="${order.status == 'PAID'}" class="notice"><b>Đã thanh toán thành công.</b><p>License tải sản phẩm đã được cấp.</p></section>
     <form th:if="${order.status == 'PENDING'}" th:action="@{/checkout/review/{no}/pay(no=${order.order_no})}" method="post" class="stack-form">
-      <button class="button full" type="submit">Thanh toán bằng QR SePay →</button>
+      <button class="btn button full" type="submit">Thanh toán</button>
     </form>
-    <a th:if="${order.status == 'PAID'}" class="button full" th:href="@{/orders/{no}(no=${order.order_no})}">Mở đơn hàng và tải sản phẩm</a>
-    <a th:if="${order.status == 'EXPIRED'}" class="button outline full" th:href="@{/}">Quay lại cửa hàng</a>
-    <a th:if="${order.status == 'PENDING'}" th:href="@{/cart}">Quay lại giỏ hàng</a>
+    <a th:if="${order.status == 'PAID'}"  th:href="@{/orders/{no}(no=${order.order_no})}" class="btn button full">Mở đơn hàng và tải sản phẩm</a>
+    <a th:if="${order.status == 'EXPIRED'}"  th:href="@{/}" data-history-back class="btn button outline full">Quay lại</a>
+    <a th:if="${order.status == 'PENDING'}"  th:href="@{/cart}" data-history-back>Quay lại</a>
   </section>
 </main>
-<script th:if="${order.status == 'PENDING'}" th:inline="javascript">
+<script th:if="${order.status == 'PENDING' and order.expires_at_ms != null}" th:inline="javascript">
 (() => {
   const deadline = /*[[${order.expires_at_ms}]]*/ 0;
   const el = document.getElementById('countdown');
@@ -47,4 +47,4 @@
   tick(); setInterval(tick, 1000);
 })();
 </script>
-</body></html>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body></html>

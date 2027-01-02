@@ -7,7 +7,7 @@
   <link rel="canonical" href="http://localhost:8080/">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body class="marketplace-page landing-page">
 <div th:replace="~{fragments :: nav}"></div>
@@ -42,6 +42,15 @@
     <div class="landing-category-grid"><article th:each="category,iter : ${categories}" class="landing-category" th:classappend="${' landing-category-' + (iter.index % 3)}"><span th:text="${category.name}">Source Code</span><small>Tài nguyên số được tuyển chọn</small></article></div>
   </section>
 
+  <section class="landing-section" aria-labelledby="top-products-title" th:if="${!#lists.isEmpty(featuredProducts)}">
+    <div class="landing-section-heading"><p class="eyebrow">ĐƯỢC CỘNG ĐỒNG LỰA CHỌN</p><h2 id="top-products-title">Sản phẩm bán chạy</h2><p>12 tài nguyên được mua nhiều nhất, cập nhật theo đơn thanh toán thành công.</p></div>
+    <div class="market-product-grid"><article class="market-product-card" th:each="p : ${featuredProducts}">
+      <a class="product-thumb" th:href="@{/products/{slug}(slug=${p.slug})}" th:aria-label="${'Xem ' + p.name}"><span class="category-pill" th:text="${p.category}"></span><img th:if="${p.preview_url != null}" th:src="${p.preview_url}" th:alt="${'Ảnh xem trước ' + p.name}"><span th:if="${p.preview_url == null}" class="thumb-art" aria-hidden="true"><i></i><b></b><em></em></span><span class="version-pill" th:if="${p.version != null}" th:text="${'v' + p.version}"></span></a>
+      <div class="market-product-body"><div class="product-author"><span class="author-avatar" th:text="${#strings.substring(p.author,0,1)}">U</span><span th:text="${p.author}">UTECommerce</span></div><h3><a class="market-product-title" th:href="@{/products/{slug}(slug=${p.slug})}" th:text="${p.name}"></a></h3><p class="market-product-description" th:text="${p.description}"></p><div class="market-product-footer"><strong class="market-price" th:if="${p.price_vnd > 0}" th:text="${#numbers.formatInteger(p.price_vnd, 1, 'POINT') + ' VND'}"></strong><span class="free-price-badge" th:if="${p.price_vnd == 0}">Miễn phí</span><a class="btn button product-add-button" th:href="@{/products/{slug}(slug=${p.slug})}">Xem sản phẩm</a></div></div>
+    </article></div>
+    <div class="center py-3"><a class="btn button outline" th:href="@{/explore(sort='best-selling')}">Khám phá sản phẩm bán chạy</a></div>
+  </section>
+
   <section class="landing-process" aria-labelledby="landing-process-title">
     <div><p class="eyebrow">RÕ RÀNG TỪ ĐẦU ĐẾN CUỐI</p><h2 id="landing-process-title">Từ khám phá đến bắt đầu sáng tạo</h2><p>Chọn sản phẩm phù hợp, thanh toán bằng QR và nhận quyền tải sau khi giao dịch được xác nhận.</p></div>
     <ol class="landing-steps"><li><span>01</span><div><b>Chọn tài nguyên</b><small>Tìm kiếm và xem chi tiết sản phẩm.</small></div></li><li><span>02</span><div><b>Thanh toán SePay</b><small>Quét QR và hệ thống tự kiểm tra giao dịch.</small></div></li><li><span>03</span><div><b>Nhận license, tải file</b><small>Mở đơn hàng để truy cập sản phẩm đã mua.</small></div></li></ol>
@@ -50,5 +59,5 @@
   <section class="landing-creator"><div><p class="eyebrow">DÀNH CHO NHÀ SÁNG TẠO</p><h2>Sản phẩm của bạn xứng đáng được tìm thấy.</h2><p>Đăng ký tài khoản, gửi sản phẩm để xét duyệt và quản lý thu nhập từ một nơi.</p></div></section>
 </main>
 <footer class="market-footer"><span>© UTECommerce · Digital Marketplace</span></footer>
-</body>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body>
 </html>

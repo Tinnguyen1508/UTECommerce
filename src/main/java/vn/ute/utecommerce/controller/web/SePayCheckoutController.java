@@ -79,7 +79,7 @@ public class SePayCheckoutController {
                                    RedirectAttributes flash) {
         Map<String, Object> order = commerce.orderForUser(auth.getName(), orderNo);
         if (!"SEPAY".equals(order.get("provider"))) return "redirect:/orders/" + orderNo;
-        if (!"PENDING".equals(order.get("status"))) {
+        if (!"PENDING".equals(order.get("status")) || !commerce.startSePayPaymentWindow(auth.getName(), orderNo)) {
             flash.addFlashAttribute("error", "Đơn hàng đã hết hạn hoặc không còn chờ thanh toán.");
             return "redirect:/checkout/review/" + orderNo;
         }
@@ -90,6 +90,9 @@ public class SePayCheckoutController {
     public String payment(@PathVariable String orderNo, Authentication auth, Model model) {
         Map<String, Object> order = commerce.orderForUser(auth.getName(), orderNo);
         if (!"SEPAY".equals(order.get("provider"))) return "redirect:/orders/" + orderNo;
+        if ("PENDING".equals(order.get("status")) && order.get("expires_at_ms") == null) {
+            return "redirect:/checkout/review/" + orderNo;
+        }
         model.addAttribute("order", order);
         model.addAttribute("bankCode", sePay.bankCode());
         model.addAttribute("bankAccount", sePay.bankAccount());

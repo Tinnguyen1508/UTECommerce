@@ -79,15 +79,15 @@ public class LicenseService {
     public boolean verify(String email, String licenseKey) {
         if (licenseKey == null || licenseKey.isBlank()) return false;
         List<Map<String, Object>> rows = jdbc.queryForList("""
-            select l.signed_payload, l.signature, l.key_id, l.status, o.status as order_status
+            select l.id, l.key_hash, l.signed_payload, l.signature, l.key_id, l.status, o.status as order_status
             from licenses l join order_items oi on oi.id = l.order_item_id
             join orders o on o.id = oi.order_id join users u on u.id = o.user_id
             where u.email = ? and l.key_hash = ?
             """, email, sha256(licenseKey.trim()));
         if (rows.isEmpty()) return false;
         Map<String, Object> row = rows.getFirst();
-        boolean signatureValid = crypto.verify((String) row.get("signed_payload"), (String) row.get("signature"))
-            || ("DEMO-SIMULATED".equals(row.get("signature")) && "DEMO".equals(row.get("key_id")));
+        boolean signatureValid = crypto.verifyLicenseKey(licenseKey, (String) row.get("key_hash"),
+            (String) row.get("signed_payload"), (String) row.get("signature"), (String) row.get("key_id"));
         jdbc.update("""
             insert into license_activation_events(license_id, action, result)
             select l.id, 'VERIFY', ?
@@ -95,6 +95,34 @@ public class LicenseService {
             """, signatureValid ? "SUCCESS" : "FAIL", sha256(licenseKey.trim()));
         return "ACTIVE".equals(row.get("status")) && "PAID".equals(row.get("order_status")) && signatureValid;
     }
+
+    @Transactional
+    public boolean verifyPublic(String licenseKey) {
+        if (licenseKey == null || licenseKey.isBlank() || licenseKey.length() > 160) return false;
+        String keyHash = sha256(licenseKey.trim());
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            select l.id, l.key_hash, l.signed_payload, l.signature, l.key_id, l.status,
+                   o.status as order_status
+            from licenses l join order_items oi on oi.id = l.order_item_id
+            join orders o on o.id = oi.order_id
+            where l.key_hash = ?
+            """, keyHash);
+        boolean valid = false;
+        if (!rows.isEmpty()) {
+            Map<String, Object> row = rows.getFirst();
+            valid = "ACTIVE".equals(row.get("status")) && "PAID".equals(row.get("order_status"))
+                && crypto.verifyLicenseKey(licenseKey, (String) row.get("key_hash"),
+                    (String) row.get("signed_payload"), (String) row.get("signature"), (String) row.get("key_id"));
+        }
+        jdbc.update("""
+            insert into license_activation_events(license_id, action, result)
+            select id, 'VERIFY', ? from licenses where key_hash = ?
+            """, valid ? "SUCCESS" : "FAIL", keyHash);
+        return valid;
+    }
+
+    public String publicKeyId() { return crypto.keyId(); }
+    public String publicKeyBase64() { return crypto.publicKeyBase64(); }
 
     public List<Map<String, Object>> allForAdmin() {
         return jdbc.queryForList("""
@@ -125,6 +153,7 @@ public class LicenseService {
             from licenses l join order_items oi on oi.id = l.order_item_id
             join orders o on o.id = oi.order_id join users u on u.id = o.user_id
             where l.id = ? and u.email = ? and o.status = 'PAID'
+            for update of l
             """, licenseId, email);
         if (rows.isEmpty()) throw new IllegalArgumentException("Không tìm thấy license thuộc đơn PAID của bạn.");
         return rows.getFirst();

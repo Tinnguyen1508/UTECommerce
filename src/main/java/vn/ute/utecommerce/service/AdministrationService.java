@@ -7,15 +7,25 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import vn.ute.utecommerce.entity.CategoryEntity;
+import vn.ute.utecommerce.entity.ProductEntity;
+import vn.ute.utecommerce.repository.CategoryRepository;
+import vn.ute.utecommerce.repository.ProductRepository;
+
 @Service
 public class AdministrationService {
     private final JdbcTemplate jdbc;
+    private final CategoryRepository categories;
+    private final ProductRepository productRepository;
     private final SecurityAuditService audit;
 
     private final org.springframework.security.core.session.SessionRegistry sessions;
-    public AdministrationService(JdbcTemplate jdbc, SecurityAuditService audit,
+    public AdministrationService(JdbcTemplate jdbc, CategoryRepository categories, ProductRepository productRepository,
+                                 SecurityAuditService audit,
                                  org.springframework.security.core.session.SessionRegistry sessions) {
         this.jdbc = jdbc;
+        this.categories = categories;
+        this.productRepository = productRepository;
         this.audit = audit;
         this.sessions = sessions;
     }
@@ -34,7 +44,11 @@ public class AdministrationService {
     }
 
     public List<Map<String, Object>> categories() {
-        return jdbc.queryForList("select c.id, c.name, c.slug, c.active, (select count(*) from products p where p.category_id = c.id) as products from categories c order by c.name");
+        return categories.findAllByOrderByNameAsc().stream().map(category -> Map.<String, Object>of(
+            "id", category.getId(), "name", category.getName(), "slug", category.getSlug(),
+            "active", category.isActive(), "products", jdbc.queryForObject(
+                "select count(*) from products where category_id = ?", Integer.class, category.getId())
+        )).toList();
     }
 
     @Transactional
@@ -43,16 +57,21 @@ public class AdministrationService {
         String cleanSlug = slug == null ? "" : slug.trim().toLowerCase().replaceAll("[^a-z0-9-]", "-").replaceAll("-+", "-").replaceAll("^-|-$", "");
         if (cleanName.isBlank() || cleanName.length() > 150 || cleanSlug.isBlank() || cleanSlug.length() > 150)
             throw new IllegalArgumentException("Tên và slug danh mục là bắt buộc (tối đa 150 ký tự).");
-        try {
-            if (id == null) jdbc.update("insert into categories(name, slug, active) values (?, ?, true)", cleanName, cleanSlug);
-            else jdbc.update("update categories set name = ?, slug = ? where id = ?", cleanName, cleanSlug, id);
-        } catch (org.springframework.dao.DuplicateKeyException ex) {
-            throw new IllegalArgumentException("Slug danh mục đã được sử dụng.");
-        }
+        boolean slugInUse = categories.findBySlug(cleanSlug)
+            .filter(existing -> id == null || !existing.getId().equals(id)).isPresent();
+        if (slugInUse) throw new IllegalArgumentException("Slug danh mục đã được sử dụng.");
+        CategoryEntity category = id == null ? new CategoryEntity(cleanName, cleanSlug, true)
+            : categories.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy danh mục."));
+        category.setName(cleanName);
+        category.setSlug(cleanSlug);
+        categories.save(category);
     }
 
+    @Transactional
     public void setCategoryActive(long id, boolean active) {
-        jdbc.update("update categories set active = ? where id = ?", active, id);
+        CategoryEntity category = categories.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy danh mục."));
+        category.setActive(active);
     }
 
     public List<Map<String, Object>> users(String query) {
@@ -61,7 +80,11 @@ public class AdministrationService {
             select u.id, u.email, u.full_name, u.phone, u.status,
               coalesce(string_agg(r.code, ', ' order by r.code), 'CUSTOMER') as roles
             from users u left join user_roles ur on ur.user_id = u.id left join roles r on r.id = ur.role_id
-            where (? = '' or u.email ilike ? or u.full_name ilike ?)
+            where lower(u.email) not in (
+                'buyer@utecommerce.local', 'author@utecommerce.local', 'affiliate@utecommerce.local'
+            )
+              and lower(u.email) not like 'synthetic.user.%@utecommerce.local'
+              and (? = '' or u.email ilike ? or u.full_name ilike ?)
             group by u.id order by u.created_at desc limit 250
             """, term, "%" + term + "%", "%" + term + "%");
     }
@@ -106,6 +129,20 @@ public class AdministrationService {
         audit.record(adminEmail, "ROLE_REVOKED", "SUCCESS", "USER", Long.toString(id), role);
     }
 
+    @Transactional
+    public void grantRole(long id, String role, String adminEmail) {
+        if (!List.of("AUTHOR", "AFFILIATE").contains(role))
+            throw new IllegalArgumentException("Vai trò không hợp lệ.");
+        manageableUser(id, adminEmail);
+        int changed = jdbc.update("""
+            insert into user_roles(user_id, role_id)
+            select ?, id from roles where code = ?
+            on conflict (user_id, role_id) do nothing
+            """, id, role);
+        if (changed == 0) throw new IllegalStateException("Tài khoản đã có vai trò này.");
+        audit.record(adminEmail, "ROLE_GRANTED", "SUCCESS", "USER", Long.toString(id), role);
+    }
+
     public List<Map<String,Object>> products(String query) {
         String term = "%" + (query == null ? "" : query.trim()) + "%";
         return jdbc.queryForList("""
@@ -116,8 +153,13 @@ public class AdministrationService {
 
     @Transactional
     public void archive(long id, String adminEmail) {
-        if (jdbc.update("update products set status='ARCHIVED',updated_at=now() where id=? and status <> 'ARCHIVED'",id)==0)
+        ProductEntity product = productRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Sản phẩm đã bị gỡ hoặc không tồn tại."));
+        if ("ARCHIVED".equals(product.getStatus()))
             throw new IllegalArgumentException("Sản phẩm đã bị gỡ hoặc không tồn tại.");
+        product.setStatus("ARCHIVED");
+        product.setUpdatedAt(java.time.OffsetDateTime.now());
+        productRepository.save(product);
         audit.record(adminEmail, "PRODUCT_ARCHIVED", "SUCCESS", "PRODUCT", Long.toString(id), "ARCHIVED");
     }
 }

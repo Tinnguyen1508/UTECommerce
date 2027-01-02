@@ -26,12 +26,15 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuditAccessDeniedHandler auditAccessDeniedHandler) throws Exception {
         return http
             .sessionManagement(s -> s.maximumSessions(-1).sessionRegistry(sessions()))
-            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/track", "/api/payment/vnpay-ipn", "/api/payment/sepay-webhook"))
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/track", "/api/payment/vnpay-ipn", "/api/payment/sepay-webhook", "/api/licenses/verify"))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/login", "/register", "/verify-email", "/verify-email/**", "/forgot-password", "/reset-password", "/products/**", "/a/**", "/payment/vnpay-return", "/api/payment/vnpay-ipn", "/api/payment/sepay-webhook", "/css/**", "/js/**", "/robots.txt", "/sitemap.xml", "/error", "/api/track").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/products/*/feedback").authenticated()
+                .requestMatchers("/", "/login", "/register", "/verify-email", "/verify-email/**", "/forgot-password", "/reset-password", "/products/**", "/a/**", "/media/**", "/payment/vnpay-return", "/api/payment/vnpay-ipn", "/api/payment/sepay-webhook", "/api/licenses/verify", "/api/licenses/public-key", "/css/**", "/js/**", "/robots.txt", "/sitemap.xml", "/error", "/api/track").permitAll()
                 .requestMatchers("/account/roles").access(new org.springframework.security.web.access.expression.WebExpressionAuthorizationManager(
                     "isAuthenticated() and !hasRole('ADMIN')"))
                 .requestMatchers("/admin/**").hasRole("ADMIN")
+                .requestMatchers("/manager", "/manager/**").hasRole("MANAGER")
+                .requestMatchers("/shipper", "/shipper/**").hasRole("SHIPPER")
                 .requestMatchers("/affiliate/**").hasRole("AFFILIATE")
                 .requestMatchers("/ws", "/ws/**").authenticated()
                 .requestMatchers("/author/**").hasRole("AUTHOR")

@@ -1,1 +1,157 @@
-<!doctype html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kênh tác giả · UTECommerce</title><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div th:replace="~{fragments :: nav}"></div><main class="page"><div th:replace="~{fragments :: flash}"></div><p class="eyebrow">AUTHOR STUDIO</p><h1>Sản phẩm của tôi</h1><div class="two-col"><section class="panel"><h2>Gửi sản phẩm mới</h2><p class="muted">Tải ZIP riêng tư, tối đa 50 MB. Sản phẩm sẽ chờ admin duyệt.</p><form th:action="@{/author/products}" method="post" enctype="multipart/form-data" class="stack-form"><label>Tên sản phẩm<input name="name" maxlength="255" required></label><label>Mô tả<textarea name="description" rows="4" maxlength="5000"></textarea></label><label>Danh mục<select name="categoryId" required><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></label><label>Link demo (tùy chọn)<input name="demoUrl" type="url" placeholder="https://..."></label><label>URL ảnh preview công khai (1–5 URL, mỗi URL một dòng)<textarea name="previewImageUrls" rows="3" maxlength="10000"></textarea></label><label>File ZIP<input type="file" name="file" accept=".zip,application/zip" required></label><label>Giá (VND)<input name="priceVnd" type="number" min="0" step="1000" value="99000" required></label><button class="button">Gửi admin duyệt →</button></form></section><section><h2>Sản phẩm đã gửi</h2><article class="review-card" th:each="p : ${products}"><div class="review-meta"><div><b th:text="${p.name}"></b><span class="muted small" th:text="${p.category_name + ' · ' + p.status}"></span></div><span class="status" th:classappend="${p.status == 'APPROVED' ? ' paid' : ''}" th:text="${p.status}"></span></div><p class="error" th:if="${p.review_reason != null and !#strings.isEmpty(p.review_reason)}" th:text="${'Lý do kiểm duyệt: ' + p.review_reason}"></p><details><summary>Chỉnh sửa / gửi lại duyệt</summary><form th:action="@{/author/products/{id}(id=${p.id})}" method="post" enctype="multipart/form-data" class="stack-form"><label>Tên<input name="name" maxlength="255" th:value="${p.name}" required></label><label>Mô tả<textarea name="description" rows="3" maxlength="5000" th:text="${p.description}"></textarea></label><label>Danh mục<select name="categoryId" required><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == p.category_id}"></option></select></label><label>Link demo<input name="demoUrl" type="url" th:value="${p.demo_url}"></label><label>URL ảnh preview công khai (1–5 URL, mỗi URL một dòng)<textarea name="previewImageUrls" rows="3" maxlength="10000" th:text="${p.preview_image_urls}"></textarea></label><label>Thay ZIP (để trống nếu giữ phiên bản hiện tại)<input type="file" name="file" accept=".zip,application/zip"></label><label>Giá (VND)<input name="priceVnd" type="number" min="0" step="1000" th:value="${p.price_vnd}" required></label><button class="button">Lưu và gửi duyệt lại</button></form></details></article><div class="empty" th:if="${#lists.isEmpty(products)}">Chưa gửi sản phẩm.</div></section></div></main></body></html>
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sản phẩm của tôi · UTECommerce</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/author-products.css}">
+  <style>#author-action-panels[hidden],.author-action-panel[hidden],#author-product-list[hidden]{display:none!important}</style>
+</head>
+<body>
+  <div th:replace="~{fragments :: nav}"></div>
+  <main class="page">
+    <div th:replace="~{fragments :: flash}"></div>
+    <p class="eyebrow">AUTHOR STUDIO</p>
+    <div class="review-meta">
+      <div>
+        <h1>Sản phẩm của tôi</h1>
+        <p class="muted">Quản lý sản phẩm đang bán và theo dõi trạng thái duyệt của sản phẩm đã gửi.</p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn button" type="button" data-author-panel="new-product" aria-expanded="false">＋ Thêm sản phẩm</button>
+        <button class="btn button outline" type="button" data-author-panel="author-promotions" aria-expanded="false">＋ Khuyến mãi sản phẩm</button>
+        <button class="btn button outline" type="button" data-product-filter="PENDING">Sản phẩm chờ duyệt</button>
+      </div>
+    </div>
+
+    <div id="author-action-panels" class="author-action-overlay" hidden>
+      <section class="author-action-panel author-product-editor" id="new-product" hidden>
+        <header class="author-editor-header">
+          <div><h2>Thêm sản phẩm</h2><p>Đăng sản phẩm số của bạn lên sàn</p></div>
+          <button class="author-editor-close" type="button" data-close-author-panels aria-label="Đóng form">×</button>
+        </header>
+        <form th:action="@{/author/products}" method="post" enctype="multipart/form-data" class="author-editor-form">
+          <section class="author-editor-info">
+            <h3>Thông tin sản phẩm</h3>
+            <label>Tên sản phẩm<input name="name" maxlength="255" placeholder="Ví dụ: Website bán hàng React + Node.js" required></label>
+            <label>Mô tả<textarea name="description" rows="4" maxlength="5000" placeholder="Tính năng chính, công nghệ sử dụng, cách cài đặt..."></textarea></label>
+            <label>Danh mục<select name="categoryId" required><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></label>
+            <label><span>Link demo <small>Tùy chọn</small></span><input name="demoUrl" type="url" placeholder="https://..."></label>
+            <label><span>URL ảnh preview công khai <small>1–5 ảnh, mỗi URL một dòng</small></span><textarea name="previewImageUrls" rows="3" maxlength="10000" placeholder="Dán từ 1 đến 5 URL, mỗi URL một dòng"></textarea></label>
+          </section>
+          <aside class="author-editor-assets">
+            <h3>Tệp và giá bán</h3>
+            <label class="author-file-heading" for="new-product-zip"><span>File ZIP</span><small>Lưu riêng tư</small></label>
+            <label class="author-upload-card" for="new-product-zip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 15v5h16v-5"></path></svg>
+              <strong id="new-product-zip-name">Kéo thả file ZIP vào đây</strong>
+              <span>hoặc bấm để chọn tệp từ máy</span>
+              <input id="new-product-zip" class="author-file-input" type="file" name="file" accept=".zip,application/zip" required>
+            </label>
+            <label class="author-video-label" for="new-product-video">Video giới thiệu</label>
+            <label class="author-video-picker" for="new-product-video">
+              <span class="author-video-icon">▣</span><span id="new-product-video-name">Chưa chọn video</span><b>Chọn tệp</b>
+              <input id="new-product-video" class="author-file-input" type="file" name="introVideo" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv">
+            </label>
+            <small class="author-file-hint">MP4, WebM hoặc OGV, tối đa 50 MB</small>
+            <label class="author-price-label" for="new-product-price">Giá bán</label>
+            <div class="author-price-box"><input id="new-product-price" name="priceVnd" type="number" min="0" step="1000" value="99000" required><span>VND</span></div>
+            <button class="btn button author-submit" type="submit"><span aria-hidden="true">✓</span> Gửi Admin duyệt</button>
+            <p class="author-review-note"><span aria-hidden="true">♢</span> Sản phẩm mới chỉ xuất hiện trên sàn sau khi Admin duyệt.</p>
+          </aside>
+        </form>
+      </section>
+
+      <section class="panel author-action-panel author-promotion-editor" id="author-promotions" hidden>
+        <header class="author-editor-header">
+          <div><h2>Khuyến mãi sản phẩm</h2><p>Tạo chương trình giảm giá cho sản phẩm của bạn</p></div>
+          <button class="author-editor-close" type="button" data-close-author-panels aria-label="Đóng form">×</button>
+        </header>
+        <div class="author-promotion-body">
+        <form th:action="@{/author/promotions}" method="post" class="stack-form">
+          <label>Sản phẩm<select name="productId" required><option th:each="p : ${promotionProducts}" th:value="${p.id}" th:text="${p.name}"></option></select></label>
+          <label>Tên chương trình<input name="name" maxlength="160" required></label>
+          <label>Mức giảm (%)<input name="discountPercent" type="number" min="1" max="90" required></label>
+          <label>Bắt đầu<input name="startsAt" type="datetime-local" required></label>
+          <label>Kết thúc<input name="endsAt" type="datetime-local" required></label>
+          <button class="btn button">Tạo khuyến mãi</button>
+        </form>
+        <article class="review-card" th:each="promo : ${promotions}">
+          <div class="review-meta"><b th:text="${promo.name}"></b><span th:text="${promo.discount_percent + '% · ' + (promo.active ? 'Đang chạy' : 'Đã tắt')}"></span></div>
+          <form th:if="${promo.active}" th:action="@{/author/promotions/{id}/deactivate(id=${promo.id})}" method="post">
+            <button class="btn button outline" type="submit">Kết thúc</button>
+          </form>
+        </article>
+        <p class="muted small">Khuyến mãi đang hiệu lực sẽ tự áp dụng ở trang sản phẩm, giỏ hàng và thanh toán.</p>
+        </div>
+      </section>
+    </div>
+
+    <section id="author-product-list" class="panel mt-4" hidden>
+      <div class="review-meta">
+        <div><h2>Sản phẩm đã gửi</h2><p class="muted mb-0">Sửa sản phẩm đang bán sẽ tạm ẩn sản phẩm cho đến khi Admin duyệt phiên bản mới.</p></div>
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+          <div class="d-flex gap-2 flex-wrap" role="group" aria-label="Lọc sản phẩm">
+            <button type="button" class="btn button small-button" data-product-filter="APPROVED" aria-pressed="true">Đã duyệt</button>
+            <button type="button" class="btn button outline small-button" data-product-filter="PENDING" aria-pressed="false">Chờ duyệt</button>
+            <button type="button" class="btn button outline small-button" data-product-filter="REJECTED" aria-pressed="false">Từ chối</button>
+          </div>
+          <button type="button" class="btn button outline small-button" data-hide-product-list>Đóng ✕</button>
+        </div>
+      </div>
+
+      <div id="author-product-cards">
+        <article class="review-card author-product-card" th:each="p : ${products}" th:attr="data-product-status=${p.status}">
+          <div class="review-meta align-items-start">
+            <div>
+              <h3 th:text="${p.name}"></h3>
+              <span class="muted small" th:text="${p.category_name + ' · ' + #numbers.formatDecimal(p.price_vnd, 0, 'COMMA', 0, 'POINT') + ' ₫'}"></span>
+            </div>
+            <span class="status" th:classappend="${p.status == 'APPROVED' ? ' paid' : ''}"
+                  th:text="${p.status == 'APPROVED' ? 'Đã duyệt' : (p.status == 'PENDING' ? 'Chờ duyệt' : 'Từ chối')}"></span>
+          </div>
+
+          <p class="error" th:if="${p.review_reason != null and !#strings.isEmpty(p.review_reason)}"
+             th:text="${'Lý do kiểm duyệt: ' + p.review_reason}"></p>
+
+          <div class="d-flex gap-2 flex-wrap">
+            <a th:if="${p.status == 'APPROVED'}" class="btn button outline small-button" th:href="@{/products/{slug}(slug=${p.slug})}">Xem trên sàn</a>
+            <details th:if="${p.status != 'ARCHIVED'}">
+              <summary class="btn button outline small-button">Chỉnh sửa và gửi duyệt</summary>
+              <form th:action="@{/author/products/{id}(id=${p.id})}" method="post" enctype="multipart/form-data" class="author-editor-form author-edit-form mt-3">
+                <p class="author-edit-notice">Sau khi lưu, sản phẩm sẽ chuyển sang chờ Admin duyệt. Sản phẩm đang bán sẽ tạm ẩn đến khi được duyệt.</p>
+                <section class="author-editor-info">
+                  <h3>Thông tin sản phẩm</h3>
+                  <label>Tên sản phẩm<input name="name" maxlength="255" th:value="${p.name}" required></label>
+                  <label>Mô tả<textarea name="description" rows="4" maxlength="5000" th:text="${p.description}"></textarea></label>
+                  <label>Danh mục<select name="categoryId" required><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == p.category_id}"></option></select></label>
+                  <label>Link demo<input name="demoUrl" type="url" th:value="${p.demo_url}"></label>
+                  <label>URL ảnh preview công khai (1–5 URL, mỗi URL một dòng)<textarea name="previewImageUrls" rows="3" maxlength="10000" th:text="${p.preview_image_urls}"></textarea></label>
+                </section>
+                <aside class="author-editor-assets">
+                  <h3>Tệp và giá bán</h3>
+                  <label>Video giới thiệu mới (để trống nếu giữ video hiện tại)<input type="file" name="introVideo" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv"></label>
+                  <video th:if="${p.intro_video_url != null}" controls preload="metadata" style="width:min(100%,520px);border-radius:12px"><source th:src="${p.intro_video_url}">Trình duyệt không hỗ trợ phát video.</video>
+                  <label>Thay ZIP (để trống nếu giữ phiên bản hiện tại)<input type="file" name="file" accept=".zip,application/zip"></label>
+                  <label>Giá bán (VND)<input name="priceVnd" type="number" min="0" step="1000" th:value="${p.price_vnd}" required></label>
+                  <button class="btn button author-submit">Lưu và gửi Admin duyệt</button>
+                </aside>
+              </form>
+            </details>
+            <form th:if="${p.status != 'ARCHIVED'}" th:action="@{/author/products/{id}/archive(id=${p.id})}" method="post"
+                  onsubmit="return confirm('Gỡ sản phẩm này khỏi gian hàng? Lịch sử đơn hàng và license vẫn được giữ.');">
+              <button class="btn button outline small-button" type="submit">Xóa khỏi gian hàng</button>
+            </form>
+          </div>
+        </article>
+      </div>
+      <p id="author-products-empty" class="empty" th:if="${#lists.isEmpty(products)}">Bạn chưa gửi sản phẩm nào. Chọn “Thêm sản phẩm” để bắt đầu.</p>
+      <p id="author-products-no-filter-results" class="empty" hidden>Không có sản phẩm ở trạng thái này.</p>
+    </section>
+  </main>
+  <script th:src="@{/js/author-products.js}" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+</body>
+</html>

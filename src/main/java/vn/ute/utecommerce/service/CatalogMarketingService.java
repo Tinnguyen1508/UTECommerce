@@ -20,18 +20,39 @@ public class CatalogMarketingService {
     }
 
     public List<Map<String, Object>> products(String query, String category, String sort) {
+        return products(query, category, sort, 0, 20);
+    }
+
+    public List<Map<String, Object>> products(String query, String category, String sort, int page, int pageSize) {
         String order = switch (sort == null ? "newest" : sort) {
-            case "price-asc" -> "p.price_vnd asc, p.id desc";
-            case "price-desc" -> "p.price_vnd desc, p.id desc";
+            case "price-asc" -> "price_vnd asc, p.id desc";
+            case "price-desc" -> "price_vnd desc, p.id desc";
             case "name" -> "lower(p.name) asc";
+            case "best-selling" -> "sales_count desc, p.created_at desc";
+            case "most-favorited" -> "favorite_count desc, p.created_at desc";
+            case "top-rated" -> "rating_average desc, rating_count desc, p.created_at desc";
             default -> "p.created_at desc, p.id desc";
         };
+        return queryProducts(query, category, order, page, pageSize);
+    }
+
+    private List<Map<String, Object>> queryProducts(String query, String category, String order, int page, int pageSize) {
         StringBuilder sql = new StringBuilder("""
-            select p.id, p.name, p.slug, p.description, p.price_vnd, c.name as category,
+            select p.id, p.name, p.slug, p.description,
+                   coalesce((select round(p.price_vnd * (100 - pp.discount_percent) / 100.0)::bigint
+                             from product_promotions pp where pp.product_id = p.id and pp.active = true
+                               and pp.starts_at <= now() and pp.ends_at > now()
+                             order by pp.created_at desc limit 1), p.price_vnd) as price_vnd,
+                   c.name as category,
                    c.slug as category_slug, u.full_name as author,
                    (select pi.url from product_images pi where pi.product_id=p.id order by pi.position limit 1) as preview_url,
                    (select pv.version from product_versions pv where pv.product_id = p.id
-                    order by pv.created_at desc limit 1) as version
+                    order by pv.created_at desc limit 1) as version,
+                   (select count(*) from order_items oi join orders o on o.id = oi.order_id
+                    where oi.product_id = p.id and o.status = 'PAID') as sales_count,
+                   (select count(*) from wishlists w where w.product_id = p.id) as favorite_count
+                   , coalesce((select round(avg(f.rating), 1) from product_feedback f where f.product_id = p.id), 0) as rating_average
+                   , (select count(*) from product_feedback f where f.product_id = p.id) as rating_count
             from products p join categories c on c.id = p.category_id
             join users u on u.id = p.author_id
             where p.status = 'APPROVED' and c.active = true
@@ -47,8 +68,29 @@ public class CatalogMarketingService {
             sql.append(" and c.slug = ?");
             args.add(category);
         }
-        sql.append(" order by ").append(order);
+        sql.append(" order by ").append(order).append(" limit ? offset ?");
+        args.add(Math.max(1, Math.min(pageSize, 50)));
+        args.add(Math.max(0, page) * Math.max(1, Math.min(pageSize, 50)));
         return jdbc.queryForList(sql.toString(), args.toArray());
+    }
+
+    public int countProducts(String query, String category) {
+        StringBuilder sql = new StringBuilder("""
+            select count(*) from products p join categories c on c.id = p.category_id
+            where p.status = 'APPROVED' and c.active = true
+            """);
+        java.util.ArrayList<Object> args = new java.util.ArrayList<>();
+        if (query != null && !query.isBlank()) {
+            sql.append(" and (p.name ilike ? or coalesce(p.description, '') ilike ?)");
+            args.add("%" + query.trim() + "%");
+            args.add("%" + query.trim() + "%");
+        }
+        if (category != null && !category.isBlank()) {
+            sql.append(" and c.slug = ?");
+            args.add(category);
+        }
+        Integer count = jdbc.queryForObject(sql.toString(), Integer.class, args.toArray());
+        return count == null ? 0 : count;
     }
 
     public List<Map<String, Object>> categories() {
@@ -57,12 +99,20 @@ public class CatalogMarketingService {
 
     public Map<String, Object> product(String slug) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-            select p.id, p.name, p.slug, p.description, p.price_vnd, c.name as category,
+            select p.id, p.name, p.slug, p.description,
+                   coalesce((select round(p.price_vnd * (100 - pp.discount_percent) / 100.0)::bigint
+                             from product_promotions pp where pp.product_id = p.id and pp.active = true
+                               and pp.starts_at <= now() and pp.ends_at > now()
+                             order by pp.created_at desc limit 1), p.price_vnd) as price_vnd,
+                   c.name as category,
                    c.slug as category_slug, u.full_name as author,
                    p.demo_url,
+                   p.intro_video_url,
                    (select pi.url from product_images pi where pi.product_id=p.id order by pi.position limit 1) as preview_url,
                    (select pv.version from product_versions pv where pv.product_id = p.id
                     order by pv.created_at desc limit 1) as version
+                   , coalesce((select round(avg(f.rating), 1) from product_feedback f where f.product_id = p.id), 0) as rating_average
+                   , (select count(*) from product_feedback f where f.product_id = p.id) as rating_count
             from products p join categories c on c.id = p.category_id
             join users u on u.id = p.author_id
             where p.slug = ? and p.status = 'APPROVED'
@@ -81,18 +131,20 @@ public class CatalogMarketingService {
     }
 
     @Transactional
-    public void toggleWishlist(String email, long productId) {
+    public boolean toggleWishlist(String email, long productId) {
         Long userId = jdbc.queryForObject("select id from users where email = ?", Long.class, email);
         Integer existing = jdbc.queryForObject(
             "select count(*) from wishlists where user_id = ? and product_id = ?", Integer.class, userId, productId);
         if (existing != null && existing > 0) {
             jdbc.update("delete from wishlists where user_id = ? and product_id = ?", userId, productId);
+            return false;
         } else {
             jdbc.update("""
                 insert into wishlists(user_id, product_id)
                 select ?, id from products where id = ? and status = 'APPROVED'
                 on conflict (user_id, product_id) do nothing
                 """, userId, productId);
+            return true;
         }
     }
 
