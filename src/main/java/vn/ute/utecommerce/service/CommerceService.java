@@ -68,10 +68,12 @@ public class CommerceService {
                              from product_promotions pp where pp.product_id = p.id and pp.active = true
                                and pp.starts_at <= now() and pp.ends_at > now()
                              order by pp.created_at desc limit 1), p.price_vnd) as price_vnd,
-                   p.slug
+                   p.slug, c.name as category,
+                   (select pi.url from product_images pi where pi.product_id = p.id order by pi.position limit 1) as preview_url
             from cart_items ci
             join users u on u.id = ci.user_id
             join products p on p.id = ci.product_id
+            join categories c on c.id = p.category_id
             where u.email = ? and p.status = 'APPROVED'
             order by ci.created_at desc
             """, email);
@@ -220,6 +222,7 @@ public class CommerceService {
         }
         List<Map<String, Object>> rows = jdbc.queryForList("""
             select o.id, o.order_no, o.total_vnd, o.status, o.created_at, o.paid_at,
+                   u.full_name as buyer_name, coalesce(o.email_snapshot, u.email) as buyer_email,
                    p.status as payment_status, p.provider, p.txn_ref,
                    floor(extract(epoch from o.expires_at) * 1000)::bigint as expires_at_ms
             from orders o
@@ -246,9 +249,11 @@ public class CommerceService {
 
     public List<Map<String, Object>> orderItemsForUser(String email, String orderNo) {
         return jdbc.queryForList("""
-            select oi.name_snapshot, oi.price_vnd
+            select oi.name_snapshot, oi.price_vnd, p.slug,
+                   (select pi.url from product_images pi where pi.product_id = oi.product_id order by pi.position limit 1) as preview_url
             from orders o join users u on u.id = o.user_id
             join order_items oi on oi.order_id = o.id
+            left join products p on p.id = oi.product_id
             where o.order_no = ? and u.email = ?
             order by oi.id
             """, orderNo, email);
@@ -425,7 +430,10 @@ public class CommerceService {
     public List<Map<String, Object>> orders(String email) {
         return jdbc.queryForList("""
             select o.order_no, o.total_vnd, o.status, o.created_at, o.paid_at, p.provider,
-                   count(oi.id) as item_count
+                   count(oi.id) as item_count,
+                   (select oi2.name_snapshot from order_items oi2 where oi2.order_id = o.id order by oi2.id limit 1) as first_item_name,
+                   (select p2.slug from order_items oi2 join products p2 on p2.id = oi2.product_id where oi2.order_id = o.id order by oi2.id limit 1) as first_item_slug,
+                   (select pi.url from order_items oi2 join product_images pi on pi.product_id = oi2.product_id where oi2.order_id = o.id order by oi2.id, pi.position limit 1) as preview_url
             from orders o join users u on u.id = o.user_id
             left join order_items oi on oi.order_id = o.id
             left join payments p on p.order_id = o.id
@@ -438,11 +446,14 @@ public class CommerceService {
     public List<Map<String, Object>> orderItems(String email, String orderNo) {
         orderForUser(email, orderNo);
         return jdbc.queryForList("""
-            select oi.name_snapshot, oi.price_vnd, pv.version
+            select oi.name_snapshot, oi.price_vnd, pv.version, p.slug, c.name as category,
+                   (select pi.url from product_images pi where pi.product_id = oi.product_id order by pi.position limit 1) as preview_url
             from order_items oi
             join orders o on o.id = oi.order_id
             join users u on u.id = o.user_id
             join product_versions pv on pv.id = oi.version_id
+            left join products p on p.id = oi.product_id
+            left join categories c on c.id = p.category_id
             where o.order_no = ? and u.email = ?
             order by oi.id
             """, orderNo, email);
@@ -472,7 +483,7 @@ public class CommerceService {
 
     @Transactional
     public byte[] download(String email, long licenseId) {
-        Map<String, Object> row = jdbc.queryForMap("""
+        List<Map<String, Object>> rows = jdbc.queryForList("""
             select l.id, l.key_hash, l.signed_payload, l.signature, l.key_id, l.status as license_status,
                    o.status as order_status, oi.name_snapshot, pv.version, pv.storage_key
             from licenses l
@@ -482,6 +493,11 @@ public class CommerceService {
             join product_versions pv on pv.id = oi.version_id
             where l.id = ? and u.email = ?
             """, licenseId, email);
+        if (rows.isEmpty()) {
+            audit.record(email, "DOWNLOAD", "DENIED", "LICENSE", Long.toString(licenseId), "not_owner");
+            throw new IllegalArgumentException("Không tìm thấy license thuộc tài khoản của bạn.");
+        }
+        Map<String, Object> row = rows.getFirst();
         boolean signatureValid = licenseCrypto.verifyStoredLicense((String) row.get("key_hash"),
             (String) row.get("signed_payload"), (String) row.get("signature"), (String) row.get("key_id"));
         if (!"ACTIVE".equals(row.get("license_status")) || !"PAID".equals(row.get("order_status")) || !signatureValid) {
@@ -522,7 +538,7 @@ public class CommerceService {
     public List<Map<String, Object>> authorSales(String email) {
         return jdbc.queryForList("""
             select o.order_no, o.status, o.created_at, o.paid_at, oi.name_snapshot,
-                   oi.unit_price_vnd, u.full_name as buyer_name, u.email as buyer_email
+                   oi.price_vnd as unit_price_vnd, u.full_name as buyer_name, u.email as buyer_email
             from orders o
             join order_items oi on oi.order_id = o.id
             join products p on p.id = oi.product_id

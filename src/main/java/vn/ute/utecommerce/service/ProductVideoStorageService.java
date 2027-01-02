@@ -15,9 +15,12 @@ import org.springframework.web.multipart.MultipartFile;
 public class ProductVideoStorageService {
     private static final long MAX_UPLOAD = 50L * 1024 * 1024;
     private final Path root;
+    private final CloudinaryStorageService cloudinary;
 
-    public ProductVideoStorageService(@Value("${PUBLIC_MEDIA_DIR:D:/utecommerce_public_media}") String storagePath) {
+    public ProductVideoStorageService(@Value("${PUBLIC_MEDIA_DIR:D:/utecommerce_public_media}") String storagePath,
+                                      CloudinaryStorageService cloudinary) {
         this.root = Path.of(storagePath).toAbsolutePath().normalize();
+        this.cloudinary = cloudinary;
     }
 
     public String store(MultipartFile file) {
@@ -53,6 +56,11 @@ public class ProductVideoStorageService {
                 default -> false;
             };
             if (!valid) throw new IllegalArgumentException("File không có cấu trúc video hợp lệ.");
+
+            if (cloudinary.configured()) {
+                var cloudUrl = cloudinary.uploadPublicVideo(file.getBytes(), UUID.randomUUID() + "." + extension);
+                if (cloudUrl.isPresent()) return cloudUrl.get();
+            }
 
             String filename = UUID.randomUUID() + "." + extension;
             Path target = root.resolve("products").resolve(filename).normalize();

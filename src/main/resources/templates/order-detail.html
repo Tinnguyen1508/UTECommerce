@@ -1,2 +1,114 @@
 <!doctype html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chi tiết đơn · UTECommerce</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}"></head><body><div th:replace="~{fragments :: nav}"></div><main class="page narrow"><p class="eyebrow">ĐƠN HÀNG</p><h1 th:text="${order.order_no}"></h1><div class="detail-top"><span class="status" th:classappend="${order.status == 'PAID' ? ' paid' : ''}" th:text="${order.status}"></span><strong th:text="${order.total_vnd + ' VND'}"></strong></div><section class="panel"><h2>Sản phẩm</h2><div class="line-item" th:each="item : ${items}"><div><h3 th:text="${item.name_snapshot}"></h3><span class="muted" th:text="${'Phiên bản ' + item.version}"></span></div><strong th:text="${item.price_vnd + ' VND'}"></strong></div></section><section th:if="${order.status == 'PENDING' and order.provider == 'SEPAY'}" class="notice"><b>Đơn này vẫn đang chờ thanh toán.</b><p>Quay lại trang thanh toán để xem mã QR và thời gian còn lại.</p><a  th:href="@{/checkout/review/{no}(no=${order.order_no})}" class="btn button full">Tiếp tục thanh toán →</a></section><section class="license-panel" th:if="${!#lists.isEmpty(licenses)}"><p class="eyebrow">ĐÃ CẤP SAU THANH TOÁN</p><h2>License của bạn</h2><div class="license-row" th:each="license : ${licenses}"><div><b th:text="${license.name_snapshot}"></b><code th:text="${license.license_key}"></code><span class="muted small">Chữ ký mô phỏng, chưa phải Ed25519.</span></div><a  th:href="@{/licenses/{id}/download(id=${license.id})}" class="btn button small-button">Tải ZIP</a></div></section><a  th:href="@{/orders}" data-history-back>Quay lại đơn mua</a></main><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body></html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chi tiết đơn · UTECommerce</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="page narrow">
+  <div th:replace="~{fragments :: flash}"></div>
+  <p class="eyebrow">CHI TIẾT ĐƠN HÀNG</p>
+  <div class="detail-top">
+    <div>
+      <h1 th:text="${order.order_no}" style="margin:0">UTE-ORDER</h1>
+      <span class="status" th:classappend="${order.status == 'PAID' ? ' paid' : ''}" th:text="${order.status}" style="margin-top:10px;display:inline-block">PAID</span>
+    </div>
+    <strong class="ute-price-highlight" th:text="${#numbers.formatInteger(order.total_vnd, 1, 'POINT') + ' VND'}">0 VND</strong>
+  </div>
+
+  <section class="panel">
+    <h2>Thông tin đơn hàng</h2>
+    <div class="ute-order-meta-grid">
+      <div class="ute-meta-cell">
+        <span>Mã đơn</span>
+        <strong th:text="${order.order_no}">UTE-ORDER</strong>
+      </div>
+      <div class="ute-meta-cell">
+        <span>Ngày đặt</span>
+        <strong th:text="${order.created_at != null ? #dates.format(order.created_at, 'dd/MM/yyyy HH:mm') : '—'}">—</strong>
+      </div>
+      <div class="ute-meta-cell">
+        <span>Người mua</span>
+        <strong th:text="${order.buyer_name != null and !#strings.isEmpty(order.buyer_name) ? order.buyer_name : (currentUserFullName ?: currentUser)}">Khách hàng</strong>
+      </div>
+      <div class="ute-meta-cell">
+        <span>Email</span>
+        <strong th:text="${order.buyer_email != null ? order.buyer_email : currentUser}">email@example.com</strong>
+      </div>
+      <div class="ute-meta-cell">
+        <span>Phương thức thanh toán</span>
+        <strong th:text="${order.provider != null ? order.provider : 'Chưa xác định'}">SEPAY</strong>
+      </div>
+      <div class="ute-meta-cell">
+        <span>Trạng thái</span>
+        <strong th:text="${order.status == 'PAID' ? 'Đã thanh toán' : (order.status == 'PENDING' ? 'Chờ thanh toán' : (order.status == 'EXPIRED' ? 'Đã hết hạn' : order.status))}">Đã thanh toán</strong>
+      </div>
+      <div class="ute-meta-cell" th:if="${order.paid_at != null}">
+        <span>Ngày thanh toán</span>
+        <strong th:text="${#dates.format(order.paid_at, 'dd/MM/yyyy HH:mm')}">—</strong>
+      </div>
+      <div class="ute-meta-cell">
+        <span>Tổng thanh toán</span>
+        <strong class="ute-price-inline" th:text="${#numbers.formatInteger(order.total_vnd, 1, 'POINT') + ' VND'}">0 VND</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Sản phẩm</h2>
+    <div class="line-item ute-item-row" th:each="item : ${items}">
+      <a th:if="${item.slug != null}" th:href="@{/products/{slug}(slug=${item.slug})}" class="ute-item-thumb-link" th:aria-label="${'Xem ' + item.name_snapshot}">
+        <img th:if="${item.preview_url != null}" th:src="${item.preview_url}" th:alt="${item.name_snapshot}" class="ute-item-thumb" loading="lazy">
+        <span th:if="${item.preview_url == null}" class="ute-item-thumb ute-item-thumb-empty" aria-hidden="true">⌘</span>
+      </a>
+      <span th:if="${item.slug == null}" class="ute-item-thumb ute-item-thumb-empty" aria-hidden="true">⌘</span>
+      <div>
+        <h3 style="margin:0 0 4px">
+          <a th:if="${item.slug != null}" class="plain-link" th:href="@{/products/{slug}(slug=${item.slug})}" th:text="${item.name_snapshot}">Sản phẩm</a>
+          <span th:if="${item.slug == null}" th:text="${item.name_snapshot}">Sản phẩm</span>
+        </h3>
+        <span class="muted small">
+          <span th:if="${item.category != null}" th:text="${item.category + ' · '}"></span>
+          <span th:text="${'Phiên bản ' + item.version}">Phiên bản 1.0.0</span>
+        </span>
+      </div>
+      <strong class="ute-price-inline" th:text="${#numbers.formatInteger(item.price_vnd, 1, 'POINT') + ' VND'}">0 VND</strong>
+    </div>
+    <div class="total-row">
+      <span>Tổng cộng</span>
+      <strong class="ute-price-inline" th:text="${#numbers.formatInteger(order.total_vnd, 1, 'POINT') + ' VND'}">0 VND</strong>
+    </div>
+  </section>
+
+  <section th:if="${order.status == 'PENDING' and order.provider == 'SEPAY'}" class="notice">
+    <b>Đơn này vẫn đang chờ thanh toán.</b>
+    <p>Quay lại trang thanh toán để xem mã QR và thời gian còn lại.</p>
+    <a th:href="@{/checkout/review/{no}(no=${order.order_no})}" class="btn button full" style="margin-top:10px">Tiếp tục thanh toán →</a>
+  </section>
+
+  <section class="license-panel" th:if="${!#lists.isEmpty(licenses)}">
+    <p class="eyebrow">ĐÃ CẤP SAU THANH TOÁN</p>
+    <h2>License của bạn</h2>
+    <div class="license-row" th:each="license : ${licenses}">
+      <div>
+        <b th:text="${license.name_snapshot}">Sản phẩm</b>
+        <code th:text="${license.license_key}">UTE-...</code>
+        <span class="muted small">Chữ ký số Ed25519 · Đã xác thực bản quyền</span>
+      </div>
+      <div class="ute-order-btns">
+        <a th:href="@{/licenses/{id}/download(id=${license.id})}" class="btn button small-button">Tải ZIP</a>
+        <a th:href="@{/licenses}" class="btn button outline small-button">Quản lý thiết bị</a>
+      </div>
+    </div>
+  </section>
+
+  <div style="margin-top:20px">
+    <a th:href="@{/orders}" data-history-back class="btn button outline small-button">Quay lại đơn mua</a>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+</body>
+</html>

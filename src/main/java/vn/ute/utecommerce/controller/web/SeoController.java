@@ -1,7 +1,6 @@
 package vn.ute.utecommerce.controller.web;
 
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -37,10 +36,10 @@ public class SeoController {
             .append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">")
             .append("<url><loc>").append(escape(baseUrl)).append("/</loc></url>")
             .append("<url><loc>").append(escape(baseUrl)).append("/explore</loc></url>");
-        List<Map<String, Object>> products = catalog.products(null, null, "newest");
-        for (Map<String, Object> product : products) {
+        List<String> slugs = catalog.allApprovedProductSlugs();
+        for (String slug : slugs) {
             xml.append("<url><loc>").append(escape(baseUrl)).append("/products/")
-                .append(escape(String.valueOf(product.get("slug")))).append("</loc></url>");
+                .append(escape(slug)).append("</loc></url>");
         }
         xml.append("</urlset>");
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_XML).body(xml.toString());

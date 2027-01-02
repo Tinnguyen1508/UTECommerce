@@ -20,10 +20,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class PrivateFileStorageService {
     private static final long MAX_UPLOAD = 50L * 1024 * 1024;
     private static final long MAX_EXPANDED = 500L * 1024 * 1024;
+    private static final String CLOUDINARY_RAW_PREFIX = "cloudinary:raw:";
     private final Path root;
+    private final CloudinaryStorageService cloudinary;
 
-    public PrivateFileStorageService(@Value("${PRIVATE_STORAGE_DIR:D:/utecommerce_private_files}") String storagePath) {
+    public PrivateFileStorageService(@Value("${PRIVATE_STORAGE_DIR:D:/utecommerce_private_files}") String storagePath,
+                                     CloudinaryStorageService cloudinary) {
         this.root = Path.of(storagePath).toAbsolutePath().normalize();
+        this.cloudinary = cloudinary;
     }
 
     public StoredFile storeZip(MultipartFile file) {
@@ -42,6 +46,13 @@ public class PrivateFileStorageService {
         }
         try {
             validateZip(file);
+            if (cloudinary.configured() && file.getSize() <= CloudinaryStorageService.FREE_RAW_MAX_BYTES) {
+                byte[] bytes = file.getBytes();
+                var uploaded = cloudinary.uploadAuthenticatedRawZip(bytes, UUID.randomUUID() + ".zip");
+                if (uploaded.isPresent()) {
+                    return new StoredFile(CLOUDINARY_RAW_PREFIX + uploaded.get(), bytes.length, sha256(bytes));
+                }
+            }
             String key = "products/" + UUID.randomUUID() + ".zip";
             Path target = resolve(key);
             Files.createDirectories(target.getParent());
@@ -54,6 +65,9 @@ public class PrivateFileStorageService {
 
     public byte[] readIfPresent(String storageKey) {
         if (storageKey == null || storageKey.isBlank() || storageKey.startsWith("demo/")) return null;
+        if (storageKey.startsWith(CLOUDINARY_RAW_PREFIX)) {
+            return cloudinary.downloadAuthenticatedRaw(storageKey.substring(CLOUDINARY_RAW_PREFIX.length()));
+        }
         try {
             Path path = resolve(storageKey);
             if (!Files.isRegularFile(path) || Files.size(path) > MAX_UPLOAD) return null;
@@ -108,6 +122,12 @@ public class PrivateFileStorageService {
             int read;
             while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
             return HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+    }
+
+    private String sha256(byte[] data) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
         } catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
 

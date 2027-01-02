@@ -3,61 +3,216 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UTECommerce · Sàn tài nguyên số</title>
-  <meta name="description" content="UTECommerce kết nối nhà sáng tạo với source code, UI kit và template chất lượng.">
+  <meta name="description" content="UTECommerce kết nối nhà sáng tạo với source code, UI kit và template chất lượng tích hợp cấp License Key.">
   <link rel="canonical" href="http://localhost:8080/">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UTECommerce">
+  <meta property="og:title" content="UTECommerce · Sàn tài nguyên số">
+  <meta property="og:description" content="Khám phá source code, UI kit và template từ cộng đồng sáng tạo. License Key tự động sau thanh toán.">
+  <meta property="og:url" content="http://localhost:8080/">
+  <meta property="og:image" content="http://localhost:8080/images/hero-showcase.png">
+  <meta property="og:locale" content="vi_VN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="UTECommerce · Sàn tài nguyên số">
+  <meta name="twitter:description" content="Khám phá source code, UI kit và template từ cộng đồng sáng tạo.">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"UTECommerce","url":"http://localhost:8080/","logo":"http://localhost:8080/images/utecommerce-mark.png"},{"@type":"WebSite","name":"UTECommerce","url":"http://localhost:8080/","potentialAction":{"@type":"SearchAction","target":"http://localhost:8080/explore?q={search_term_string}","query-input":"required name=search_term_string"}}]}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body class="marketplace-page landing-page">
+<body class="marketplace-page landing-page ute-redesign">
 <div th:replace="~{fragments :: nav}"></div>
-<main class="page landing-main">
-  <div th:replace="~{fragments :: flash}"></div>
-  <section class="landing-hero">
-    <div class="landing-hero-copy">
-      <p class="eyebrow"><span class="eyebrow-dot"></span>NỀN TẢNG DÀNH CHO NHÀ SÁNG TẠO SỐ</p>
-      <h1>Tài nguyên tốt.<br><span>Ý tưởng đi xa.</span></h1>
-      <p>UTECommerce là nơi khám phá và sở hữu source code, UI kit cùng template được tuyển chọn — để bạn tập trung xây dựng điều tiếp theo.</p>
-      <div class="landing-trust"><span><b>✓</b> Thanh toán QR SePay</span><span><b>✓</b> License theo đơn hàng</span><span><b>✓</b> Tải file an toàn</span></div>
+
+<main class="ute-home-main">
+  <div class="ute-container ute-flash-container" th:if="${success != null or error != null}">
+    <div th:replace="~{fragments :: flash}"></div>
+  </div>
+
+  <!-- Hero Banner -->
+  <section class="ute-hero-banner" aria-label="Giới thiệu UTECommerce">
+    <div class="ute-container ute-hero-layout">
+      <div class="ute-hero-copy">
+        <h1>Tài nguyên số cho mọi ý tưởng</h1>
+        <p>Khám phá source code, UI kit và template từ cộng đồng sáng tạo.</p>
+        <form class="ute-hero-search" th:action="@{/explore}" method="get" role="search">
+          <label class="ute-hero-search-field" for="hero-product-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input id="hero-product-search" name="q" type="search" placeholder="Tìm kiếm tài nguyên..." aria-label="Tìm kiếm">
+          </label>
+          <button type="submit" class="ute-hero-submit">Tìm kiếm</button>
+        </form>
+      </div>
+      <div class="ute-hero-art">
+        <div class="ute-hero-art-frame">
+          <img th:src="@{/images/hero-showcase.png}" alt="Minh họa Source Code, Dashboard và Template trên UTECommerce" loading="eager">
+        </div>
+      </div>
     </div>
-    <aside class="landing-showcase">
-      <div class="showcase-top"><span class="showcase-mark">U&lt;&gt;</span><span class="showcase-tag">DIGITAL MARKETPLACE</span></div>
-      <div class="showcase-lines"><i></i><i></i><i></i></div>
-      <div class="showcase-flow"><div><span>01</span><b>Tìm cảm hứng</b></div><span aria-hidden="true">→</span><div><span>02</span><b>Sở hữu tài nguyên</b></div><span aria-hidden="true">→</span><div><span>03</span><b>Bắt đầu sáng tạo</b></div></div>
-      <div class="showcase-glow"></div>
-    </aside>
   </section>
 
-  <section class="landing-section" aria-labelledby="landing-benefits-title">
-    <div class="landing-section-heading"><p class="eyebrow">MỘT NƠI, NHIỀU KHẢ NĂNG</p><h2 id="landing-benefits-title">Ít tìm kiếm hơn. Nhiều thời gian sáng tạo hơn.</h2><p>Tài nguyên số và trải nghiệm sở hữu được kết nối trong một marketplace.</p></div>
-    <div class="landing-benefit-grid">
-      <article class="landing-benefit"><span class="benefit-icon">◇</span><h3>Tài nguyên hữu ích</h3><p>Khám phá source code, UI kit và template phục vụ những dự án thật.</p></article>
-      <article class="landing-benefit"><span class="benefit-icon">↗</span><h3>Sở hữu rõ ràng</h3><p>Thanh toán được đối chiếu với đơn hàng; license và quyền tải gắn với tài khoản.</p></article>
-      <article class="landing-benefit"><span class="benefit-icon">✳</span><h3>Dành cho nhà sáng tạo</h3><p>Đưa sản phẩm số của bạn đến người đang tìm đúng công cụ để bắt đầu.</p></article>
-    </div>
-  </section>
+  <!-- Main Home Container -->
+  <div class="ute-container">
+    <!-- Category Filter Pills -->
+    <nav class="ute-category-bar" aria-label="Danh mục sản phẩm">
+      <a class="ute-category-pill is-selected" th:href="@{/explore}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+        </svg>
+        <span>Tất cả</span>
+      </a>
 
-  <section class="landing-section landing-categories" aria-labelledby="landing-categories-title">
-    <div class="landing-section-heading"><p class="eyebrow">BẮT ĐẦU TỪ ĐIỀU BẠN CẦN</p><h2 id="landing-categories-title">Khám phá theo danh mục</h2></div>
-    <div class="landing-category-grid"><article th:each="category,iter : ${categories}" class="landing-category" th:classappend="${' landing-category-' + (iter.index % 3)}"><span th:text="${category.name}">Source Code</span><small>Tài nguyên số được tuyển chọn</small></article></div>
-  </section>
+      <a class="ute-category-pill"
+         th:each="category, iter : ${categories}"
+         th:href="@{/explore(category=${category.slug})}">
+        <svg th:if="${#strings.containsIgnoreCase(category.slug, 'source') or #strings.containsIgnoreCase(category.slug, 'code')}"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline><line x1="14" y1="4" x2="10" y2="20"></line>
+        </svg>
+        <svg th:if="${#strings.containsIgnoreCase(category.slug, 'ui') or #strings.containsIgnoreCase(category.slug, 'kit') or #strings.containsIgnoreCase(category.slug, 'design')}"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+        <svg th:if="${#strings.containsIgnoreCase(category.slug, 'template') or #strings.containsIgnoreCase(category.slug, 'theme')}"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path>
+        </svg>
+        <svg th:if="${#strings.containsIgnoreCase(category.slug, 'mobile') or #strings.containsIgnoreCase(category.slug, 'app')}"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line>
+        </svg>
+        <svg th:if="${#strings.containsIgnoreCase(category.slug, 'admin') or #strings.containsIgnoreCase(category.slug, 'dashboard')}"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <svg th:if="${!#strings.containsIgnoreCase(category.slug, 'source') and !#strings.containsIgnoreCase(category.slug, 'code') and !#strings.containsIgnoreCase(category.slug, 'ui') and !#strings.containsIgnoreCase(category.slug, 'kit') and !#strings.containsIgnoreCase(category.slug, 'design') and !#strings.containsIgnoreCase(category.slug, 'template') and !#strings.containsIgnoreCase(category.slug, 'theme') and !#strings.containsIgnoreCase(category.slug, 'mobile') and !#strings.containsIgnoreCase(category.slug, 'app') and !#strings.containsIgnoreCase(category.slug, 'admin') and !#strings.containsIgnoreCase(category.slug, 'dashboard')}"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+        <span th:text="${category.name}">Source Code</span>
+      </a>
+    </nav>
 
-  <section class="landing-section" aria-labelledby="top-products-title" th:if="${!#lists.isEmpty(featuredProducts)}">
-    <div class="landing-section-heading"><p class="eyebrow">ĐƯỢC CỘNG ĐỒNG LỰA CHỌN</p><h2 id="top-products-title">Sản phẩm bán chạy</h2><p>12 tài nguyên được mua nhiều nhất, cập nhật theo đơn thanh toán thành công.</p></div>
-    <div class="market-product-grid"><article class="market-product-card" th:each="p : ${featuredProducts}">
-      <a class="product-thumb" th:href="@{/products/{slug}(slug=${p.slug})}" th:aria-label="${'Xem ' + p.name}"><span class="category-pill" th:text="${p.category}"></span><img th:if="${p.preview_url != null}" th:src="${p.preview_url}" th:alt="${'Ảnh xem trước ' + p.name}"><span th:if="${p.preview_url == null}" class="thumb-art" aria-hidden="true"><i></i><b></b><em></em></span><span class="version-pill" th:if="${p.version != null}" th:text="${'v' + p.version}"></span></a>
-      <div class="market-product-body"><div class="product-author"><span class="author-avatar" th:text="${#strings.substring(p.author,0,1)}">U</span><span th:text="${p.author}">UTECommerce</span></div><h3><a class="market-product-title" th:href="@{/products/{slug}(slug=${p.slug})}" th:text="${p.name}"></a></h3><p class="market-product-description" th:text="${p.description}"></p><div class="market-product-footer"><strong class="market-price" th:if="${p.price_vnd > 0}" th:text="${#numbers.formatInteger(p.price_vnd, 1, 'POINT') + ' VND'}"></strong><span class="free-price-badge" th:if="${p.price_vnd == 0}">Miễn phí</span><a class="btn button product-add-button" th:href="@{/products/{slug}(slug=${p.slug})}">Xem sản phẩm</a></div></div>
-    </article></div>
-    <div class="center py-3"><a class="btn button outline" th:href="@{/explore(sort='best-selling')}">Khám phá sản phẩm bán chạy</a></div>
-  </section>
+    <!-- Featured Products Section -->
+    <section id="featured-products" class="ute-featured-section" aria-labelledby="top-products-title">
+      <div class="ute-section-heading">
+        <h2 id="top-products-title">Sản phẩm nổi bật</h2>
+        <a class="ute-view-all" th:href="@{/explore(sort='best-selling')}">
+          <span>Xem tất cả</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </a>
+      </div>
 
-  <section class="landing-process" aria-labelledby="landing-process-title">
-    <div><p class="eyebrow">RÕ RÀNG TỪ ĐẦU ĐẾN CUỐI</p><h2 id="landing-process-title">Từ khám phá đến bắt đầu sáng tạo</h2><p>Chọn sản phẩm phù hợp, thanh toán bằng QR và nhận quyền tải sau khi giao dịch được xác nhận.</p></div>
-    <ol class="landing-steps"><li><span>01</span><div><b>Chọn tài nguyên</b><small>Tìm kiếm và xem chi tiết sản phẩm.</small></div></li><li><span>02</span><div><b>Thanh toán SePay</b><small>Quét QR và hệ thống tự kiểm tra giao dịch.</small></div></li><li><span>03</span><div><b>Nhận license, tải file</b><small>Mở đơn hàng để truy cập sản phẩm đã mua.</small></div></li></ol>
-  </section>
+      <div class="ute-product-grid" th:if="${!#lists.isEmpty(featuredProducts)}">
+        <a class="ute-product-card"
+           th:each="p : ${featuredProducts}"
+           th:href="@{/products/{slug}(slug=${p.slug})}"
+           th:aria-label="${'Xem ' + p.name}">
+          <div class="ute-product-thumb">
+            <img th:if="${p.preview_url != null}" th:src="${p.preview_url}" th:alt="${p.name}" loading="lazy">
+            <div th:if="${p.preview_url == null}" class="ute-thumb-fallback" aria-hidden="true">
+              <div class="ute-fallback-window">
+                <div class="ute-fallback-dots"><i></i><i></i><i></i></div>
+                <div class="ute-fallback-body">
+                  <span class="ute-fallback-sidebar"></span>
+                  <span class="ute-fallback-content"><b></b><em></em></span>
+                </div>
+              </div>
+            </div>
+            <span class="ute-version-badge" th:if="${p.version != null}" th:text="${'v' + p.version}">v1.0</span>
+          </div>
 
-  <section class="landing-creator"><div><p class="eyebrow">DÀNH CHO NHÀ SÁNG TẠO</p><h2>Sản phẩm của bạn xứng đáng được tìm thấy.</h2><p>Đăng ký tài khoản, gửi sản phẩm để xét duyệt và quản lý thu nhập từ một nơi.</p></div></section>
+          <div class="ute-product-cat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            <span th:text="${p.category}">Source Code</span>
+            <span class="ute-product-rating" th:if="${p.rating_count != null and p.rating_count > 0}" th:text="${'★ ' + p.rating_average}"></span>
+          </div>
+
+          <h3 class="ute-product-name" th:text="${p.name}">Tên sản phẩm</h3>
+          <p class="ute-product-desc" th:text="${p.description}">Mô tả ngắn sản phẩm số.</p>
+
+          <div class="ute-product-price-row">
+            <strong class="ute-product-price" th:if="${p.price_vnd > 0}" th:text="${#numbers.formatInteger(p.price_vnd, 1, 'POINT') + ' VND'}">199.000 VND</strong>
+            <strong class="ute-product-price is-free" th:if="${p.price_vnd == 0}">Miễn phí</strong>
+          </div>
+        </a>
+      </div>
+
+      <div class="ute-empty-box" th:if="${#lists.isEmpty(featuredProducts)}">
+        <p>Chưa có sản phẩm nổi bật.</p>
+        <a class="btn button" th:href="@{/explore}">Khám phá Marketplace</a>
+      </div>
+    </section>
+
+    <!-- Marketplace Benefits Strip -->
+    <section class="ute-benefits-strip" aria-label="Ưu điểm UTECommerce">
+      <div class="ute-benefit-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="7.5" cy="15.5" r="5.5"></circle>
+          <path d="m21 2-9.6 9.6"></path>
+          <path d="m15.5 7.5 3 3L22 7l-3-3"></path>
+        </svg>
+        <div>
+          <strong>License Key xác thực</strong>
+          <p>Mỗi sản phẩm trả phí được cấp license key tự động sau khi thanh toán.</p>
+        </div>
+      </div>
+
+      <div class="ute-benefit-item is-freebies">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="8" width="18" height="4" rx="1"></rect>
+          <path d="M12 8v13"></path>
+          <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path>
+          <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"></path>
+        </svg>
+        <div>
+          <strong>Tài nguyên miễn phí</strong>
+          <p>Khám phá bộ sưu tập source code, UI kit và template miễn phí.</p>
+        </div>
+      </div>
+
+      <div class="ute-benefit-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"></circle>
+          <circle cx="6" cy="12" r="3"></circle>
+          <circle cx="18" cy="19" r="3"></circle>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        </svg>
+        <div>
+          <strong>Tiếp thị liên kết</strong>
+          <p>Chia sẻ sản phẩm và nhận hoa hồng hấp dẫn theo từng đơn hàng.</p>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
-<footer class="market-footer"><span>© UTECommerce · Digital Marketplace</span></footer>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body>
+
+<footer class="ute-footer">
+  <div class="ute-container ute-footer-inner">
+    <span>© UTECommerce · Sàn thương mại điện tử tài sản số</span>
+    <div class="ute-footer-links">
+      <a th:href="@{/explore}">Khám phá</a>
+      <a th:if="${!isAdmin and isAuthor}" th:href="@{/author/products}">Bán sản phẩm</a>
+      <a th:if="${currentUser != null and !isAdmin and !isAuthor}" th:href="@{/account/roles}">Bán sản phẩm</a>
+      <a th:if="${currentUser == null}" th:href="@{/register}">Bán sản phẩm</a>
+      <a th:if="${!isAdmin and isAffiliate}" th:href="@{/affiliate}">Affiliate</a>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+</body>
 </html>

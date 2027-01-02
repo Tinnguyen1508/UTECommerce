@@ -50,3 +50,8 @@ sepay:
   bank-account: ${SEPAY_BANK_ACCOUNT:}
   account-holder: ${SEPAY_ACCOUNT_HOLDER:}
   webhook-api-key: ${SEPAY_WEBHOOK_API_KEY:}
+
+cloudinary:
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}

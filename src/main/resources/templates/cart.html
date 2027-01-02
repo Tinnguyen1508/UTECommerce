@@ -2,31 +2,41 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Giỏ hàng · UTECommerce</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" th:href="@{/css/app.css}">
+  <title>Giỏ hàng · UTECommerce</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <div th:replace="~{fragments :: nav}"></div>
 <main class="page narrow">
   <div th:replace="~{fragments :: flash}"></div>
-  <p class="eyebrow">CHECKOUT</p><h1>Giỏ hàng</h1>
+  <p class="eyebrow">CHECKOUT</p>
+  <h1>Giỏ hàng</h1>
   <section class="panel" th:if="${!#lists.isEmpty(items)}">
     <form id="selected-checkout" th:action="@{/checkout}" method="post"></form>
     <p class="muted">Chọn sản phẩm muốn thanh toán. Các sản phẩm chưa chọn sẽ ở lại trong giỏ hàng.</p>
-    <div class="line-item" th:each="item : ${items}" style="grid-template-columns:auto 1fr auto auto">
+    <div class="line-item ute-cart-row" th:each="item : ${items}">
       <input form="selected-checkout" type="checkbox" name="productIds" th:value="${item.id}" th:attr="data-price=${item.price_vnd}" checked required aria-label="Chọn sản phẩm">
-      <div><h3 th:text="${item.name}"></h3><span class="muted">Tài nguyên số</span></div>
-      <strong class="item-price" th:attr="data-price=${item.price_vnd}" th:text="${#numbers.formatInteger(item.price_vnd, 1, 'POINT') + ' VND'}"></strong>
+      <a th:href="@{/products/{slug}(slug=${item.slug})}" class="ute-item-thumb-link" th:aria-label="${'Xem ' + item.name}">
+        <img th:if="${item.preview_url != null}" th:src="${item.preview_url}" th:alt="${item.name}" class="ute-item-thumb" loading="lazy">
+        <span th:if="${item.preview_url == null}" class="ute-item-thumb ute-item-thumb-empty" aria-hidden="true">⌘</span>
+      </a>
+      <div>
+        <h3 style="margin:0 0 4px"><a class="plain-link" th:href="@{/products/{slug}(slug=${item.slug})}" th:text="${item.name}">Sản phẩm</a></h3>
+        <span class="muted small" th:text="${item.category != null ? item.category : 'Tài nguyên số'}">Tài nguyên số</span>
+      </div>
+      <strong class="item-price ute-price-inline" th:attr="data-price=${item.price_vnd}" th:text="${#numbers.formatInteger(item.price_vnd, 1, 'POINT') + ' VND'}"></strong>
       <form th:action="@{/cart/remove/{id}(id=${item.id})}" method="post"><button class="text-button danger">Bỏ</button></form>
     </div>
-    <div class="total-row"><span>Tổng sản phẩm đã chọn</span><strong id="selected-total" th:text="${#numbers.formatInteger(total, 1, 'POINT') + ' VND'}"></strong></div>
+    <div class="total-row"><span>Tổng sản phẩm đã chọn</span><strong id="selected-total" class="ute-price-inline" th:text="${#numbers.formatInteger(total, 1, 'POINT') + ' VND'}"></strong></div>
     <div class="stack-form">
-      <button th:if="${vnpayConfigured}"  type="submit" form="selected-checkout" th:formaction="@{/checkout/vnpay}" th:text="${vnpayProduction ? 'Thanh toán thật qua VNPay' : 'Thanh toán qua VNPay Sandbox'}" class="btn button outline full">Thanh toán qua VNPay</button>
-      <button th:if="${sepayConfigured}"  type="submit" form="selected-checkout" th:formaction="@{/checkout/sepay}" class="btn button outline full">Mua sản phẩm đã chọn</button>
+      <button th:if="${vnpayConfigured}" type="submit" form="selected-checkout" th:formaction="@{/checkout/vnpay}" th:text="${vnpayProduction ? 'Thanh toán thật qua VNPay' : 'Thanh toán qua VNPay Sandbox'}" class="btn button outline full">Thanh toán qua VNPay</button>
+      <button th:if="${sepayConfigured}" type="submit" form="selected-checkout" th:formaction="@{/checkout/sepay}" class="btn button full">Mua sản phẩm đã chọn</button>
     </div>
     <p class="muted center" th:if="${sepayConfigured}">Quét QR SePay; hệ thống tự đối chiếu giao dịch, cập nhật đơn và cộng thu nhập tác giả.</p>
     <p class="muted center" th:unless="${vnpayConfigured or sepayConfigured}">Hiện chưa có cổng thanh toán khả dụng. Vui lòng thử lại sau.</p>
   </section>
-  <div class="empty" th:if="${#lists.isEmpty(items)}"><h3>Giỏ hàng đang trống</h3><a  th:href="@{/explore}">Khám phá ngay thôi</a></div>
+  <div class="empty" th:if="${#lists.isEmpty(items)}"><h3>Giỏ hàng đang trống</h3><a th:href="@{/explore}">Khám phá ngay thôi</a></div>
 </main>
 <script>
 (() => {
@@ -41,4 +51,6 @@
   refresh();
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+</body>
+</html>

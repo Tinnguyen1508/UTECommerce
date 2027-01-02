@@ -97,6 +97,16 @@ public class CatalogMarketingService {
         return jdbc.queryForList("select id, name, slug from categories where active = true order by name");
     }
 
+    public List<String> allApprovedProductSlugs() {
+        return jdbc.queryForList("""
+            select p.slug
+            from products p
+            join categories c on c.id = p.category_id
+            where p.status = 'APPROVED' and c.active = true
+            order by p.created_at desc, p.id desc
+            """, String.class);
+    }
+
     public Map<String, Object> product(String slug) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             select p.id, p.name, p.slug, p.description,
@@ -121,9 +131,19 @@ public class CatalogMarketingService {
         return rows.getFirst();
     }
 
+    public List<Map<String, Object>> productImages(long productId) {
+        return jdbc.queryForList("""
+            select url, position
+            from product_images
+            where product_id = ?
+            order by position, id
+            """, productId);
+    }
+
     public List<Map<String, Object>> wishlist(String email) {
         return jdbc.queryForList("""
-            select p.id, p.name, p.slug, p.price_vnd, c.name as category
+            select p.id, p.name, p.slug, p.price_vnd, c.name as category,
+                   (select pi.url from product_images pi where pi.product_id = p.id order by pi.position limit 1) as preview_url
             from wishlists w join users u on u.id = w.user_id
             join products p on p.id = w.product_id join categories c on c.id = p.category_id
             where u.email = ? and p.status = 'APPROVED' order by w.created_at desc

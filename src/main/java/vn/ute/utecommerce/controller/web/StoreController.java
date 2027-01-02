@@ -87,11 +87,18 @@ public class StoreController {
     }
 
     @GetMapping("/products/{slug}")
-    public String product(@PathVariable String slug, Authentication auth, Model model) {
+    public String product(@PathVariable String slug,
+                          Authentication auth,
+                          org.springframework.security.web.csrf.CsrfToken csrfToken,
+                          Model model) {
+        if (csrfToken != null) {
+            csrfToken.getToken();
+        }
         Map<String, Object> product = catalog.product(slug);
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName()))
             recentlyViewed.record(auth.getName(), ((Number) product.get("id")).longValue());
         model.addAttribute("product", product);
+        model.addAttribute("productImages", catalog.productImages(((Number) product.get("id")).longValue()));
         model.addAttribute("ratingCount", product.get("rating_count") instanceof Number count ? count.intValue() : 0);
         model.addAttribute("ratingAverage", product.get("rating_average") instanceof Number average ? average.doubleValue() : 0.0);
         model.addAttribute("feedbackList", feedback.forProduct(((Number) product.get("id")).longValue()));
